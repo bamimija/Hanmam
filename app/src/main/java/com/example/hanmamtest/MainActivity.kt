@@ -60,7 +60,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         // 지도에 위치 소스 지정
         naverMap.locationSource = locationSource
 
-        // 위치 추적 모드 설정 (Follow: 내 위치 파란 점 표시 + 카메라가 위치를 따라다님)
+        // 위치 추적 모드 설정 (내 위치 파란 점 표시 및 방향)
         naverMap.locationTrackingMode = LocationTrackingMode.Face
     }
 }
