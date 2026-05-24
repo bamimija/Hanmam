@@ -53,7 +53,7 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
 
     // 네이버 지도 SDK (최신 안정화 버전 기준)
-    implementation("com.naver.maps:map-sdk:3.19.1")
+    implementation("com.naver.maps:map-sdk:3.23.2")
 
     // 위치 추적(FusedLocationSource)을 위한 Play Services Location
     implementation("com.google.android.gms:play-services-location:21.3.0")

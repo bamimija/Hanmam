@@ -20,7 +20,7 @@
 
         <!-- 네이버 클라이언트 ID 설정-->
         <meta-data
-            android:name="com.naver.maps.map.CLIENT_ID"
+            android:name="com.naver.maps.map.NCP_KEY_ID"
             android:value="${NAVER_CLIENT_ID}" />
 
         <activity
