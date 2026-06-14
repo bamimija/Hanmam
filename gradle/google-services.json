@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "530175308012",
+    "project_id": "hanmam-20f66",
+    "storage_bucket": "hanmam-20f66.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:530175308012:android:a72517bc12c1699d7575c9",
+        "android_client_info": {
+          "package_name": "com.example.hanmamtest"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTgmixT7Jd06Etr97neM93nJ3D5bHD6s8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
