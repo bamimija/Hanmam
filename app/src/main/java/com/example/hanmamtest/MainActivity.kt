@@ -23,12 +23,21 @@ import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import android.view.View
+import com.naver.maps.map.CameraUpdate
+import android.widget.EditText
+import android.view.inputmethod.EditorInfo
+import android.widget.AutoCompleteTextView
+import android.widget.ArrayAdapter
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private lateinit var naverMap: NaverMap
     private lateinit var locationSource: FusedLocationSource
+
+    //간단한 검색창
+    private lateinit var searchBar: AutoCompleteTextView
+
 
     companion object {
         // 위치 권한 요청 코드
@@ -53,6 +62,35 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                         "targetLng",
                         0.0
                     ) ?: return@registerForActivityResult
+
+                val storeName =
+                    result.data?.getStringExtra(
+                        "storeName"
+                    ) ?: return@registerForActivityResult
+
+                val selectedStore =
+                    stores.find {
+                        it.name == storeName
+                    }
+
+                selectedStore?.let {
+
+                    naverMap.moveCamera(
+                        CameraUpdate.scrollTo(
+                            LatLng(
+                                it.latitude,
+                                it.longitude
+                            )
+                        )
+                    )
+
+                    showBottomSheet(
+                        it.name,
+                        it.address,
+                        it.description,
+                        it.instagramUrl
+                    )
+                }
 
                 naverMap.moveCamera(
                     com.naver.maps.map.CameraUpdate.scrollTo(
@@ -142,6 +180,60 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        //검색바
+        searchBar = findViewById(R.id.searchBar)
+
+        val storeNames = stores.map {
+            it.name
+        }
+
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_dropdown_item_1line,
+            storeNames
+        )
+
+
+        searchBar.setAdapter(adapter)
+
+        searchBar.setOnItemClickListener { _, _, position, _ ->
+
+
+            val selectedName =
+                storeNames[position]
+
+
+            val store =
+                stores.find {
+                    it.name == selectedName
+                }
+
+
+            store?.let {
+
+
+                naverMap.moveCamera(
+                    CameraUpdate.scrollTo(
+                        LatLng(
+                            it.latitude,
+                            it.longitude
+                        )
+                    )
+                )
+
+
+                showBottomSheet(
+                    it.name,
+                    it.address,
+                    it.description,
+                    it.instagramUrl
+                )
+
+            }
+
+        }
 
         //하단 바
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
@@ -281,21 +373,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         dialog.show()
     }
 
-    // 인스타 없는 버전 (리스트 클릭용)
-    private fun showBottomSheet(title: String, address: String, desc: String) {
-        val dialog = BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.bottom_sheet_store, null)
-
-        view.findViewById<TextView>(R.id.txtTitle).text = title
-        view.findViewById<TextView>(R.id.txtAddress).text = address
-        view.findViewById<TextView>(R.id.txtDesc).text = desc
-
-        view.findViewById<Button>(R.id.btnInstagram).visibility = View.GONE
-
-        dialog.setContentView(view)
-        dialog.show()
-    }
-
     //리스트뷰 사용 코드
     private fun isNearby(
         userLat: Double,
@@ -354,7 +431,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 showBottomSheet(
                     store.name,
                     store.address,
-                    store.description
+                    store.description,
+                    store.instagramUrl
                 )
             }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--둥그런 미니 검색바 코드입니다-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <solid android:color="@android:color/white"/>
+
+    <corners
+        android:radius="25dp"/>
+
+    <padding
+        android:left="15dp"
+        android:right="15dp"/>
+
+</shape>

@@ -19,6 +19,20 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" >
 
+        <!-- 검색창 추가 -->
+        <AutoCompleteTextView
+            android:id="@+id/searchBar"
+            android:layout_width="match_parent"
+            android:layout_height="55dp"
+            android:hint="케이크 가게 검색"
+            android:background="@drawable/search_background"
+            android:padding="12dp"
+            android:layout_margin="15dp"
+            android:layout_marginTop="80dp"
+            android:layout_alignParentTop="true"
+            android:elevation="20dp"
+            android:singleLine="true"/>
+
         <Button
             android:id="@+id/btnNearby"
             android:layout_width="wrap_content"
@@ -36,6 +50,8 @@
             android:layout_alignParentBottom="true"
             android:background="@android:color/white"
             app:menu="@menu/bottom_nav_menu"/>
+
+
 
     </RelativeLayout>
 
