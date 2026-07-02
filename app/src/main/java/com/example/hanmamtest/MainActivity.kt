@@ -181,6 +181,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        val storeName =
+            intent.getStringExtra("storeName")
+
         //검색바
         searchBar = findViewById(R.id.searchBar)
 
@@ -360,7 +363,22 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val dialog = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.bottom_sheet_store, null)
 
-        view.findViewById<TextView>(R.id.txtTitle).text = title
+        val txtTitle = view.findViewById<TextView>(R.id.txtTitle)
+
+        txtTitle.text = title
+
+        txtTitle.setOnClickListener {
+
+            val intent = Intent(
+                this,
+                StoreDetailActivity::class.java
+            )
+
+            intent.putExtra("storeName", title)
+
+            startActivity(intent)
+        }
+
         view.findViewById<TextView>(R.id.txtAddress).text = address
         view.findViewById<TextView>(R.id.txtDesc).text = desc
 
