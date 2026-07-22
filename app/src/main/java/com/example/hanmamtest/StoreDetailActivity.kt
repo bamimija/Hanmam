@@ -3,6 +3,9 @@ package com.example.hanmamtest
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import android.widget.TextView
+import android.content.Context
+import android.widget.Button
+import android.widget.Toast
 
 class StoreDetailActivity : AppCompatActivity() {
 
@@ -102,6 +105,39 @@ class StoreDetailActivity : AppCompatActivity() {
             txtAddress.text = it.address
             txtDesc.text = it.description
 
+        }
+
+        val btnBookmark = findViewById<Button>(R.id.btnBookmark)
+
+        btnBookmark.setOnClickListener {
+
+            val prefs = getSharedPreferences(
+                "bookmark",
+                Context.MODE_PRIVATE
+            )
+
+            val oldList = prefs.getStringSet(
+                "stores",
+                mutableSetOf()
+            )?.toMutableSet() ?: mutableSetOf()
+
+            store?.let {
+
+                oldList.add(storeName)
+
+                prefs.edit()
+                    .putStringSet(
+                        "stores",
+                        oldList
+                    )
+                    .apply()
+
+                Toast.makeText(
+                    this,
+                    "북마크 저장 완료",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
 

@@ -255,7 +255,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
 
                 R.id.nav_favorite -> {
-                    Toast.makeText(this, "찜 목록", Toast.LENGTH_SHORT).show()
+
+                    startActivity(
+                        Intent(
+                            this,
+                            FavoriteActivity::class.java
+                        )
+                    )
+
                     true
                 }
 

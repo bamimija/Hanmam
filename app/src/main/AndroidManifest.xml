@@ -35,6 +35,7 @@
 
         <activity android:name=".NearbyStoresActivity" />
         <activity android:name=".StoreDetailActivity" />
+        <activity android:name=".FavoriteActivity" />
 
 
     </application>
