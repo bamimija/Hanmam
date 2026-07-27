@@ -7,14 +7,15 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class FavoriteAdapter(
-    private val stores: List<String>
+    private val stores: List<String>,
+    private val onClick: (String) -> Unit
 ) : RecyclerView.Adapter<FavoriteAdapter.ViewHolder>() {
 
     class ViewHolder(itemView: View) :
         RecyclerView.ViewHolder(itemView) {
 
-        val textStore: TextView =
-            itemView.findViewById(R.id.textStore)
+        val txtName: TextView =
+            itemView.findViewById(R.id.txtName)
     }
 
     override fun onCreateViewHolder(
@@ -22,13 +23,12 @@ class FavoriteAdapter(
         viewType: Int
     ): ViewHolder {
 
-        val view = LayoutInflater.from(
-            parent.context
-        ).inflate(
-            R.layout.item_favorite,
-            parent,
-            false
-        )
+        val view = LayoutInflater.from(parent.context)
+            .inflate(
+                R.layout.item_favorite,
+                parent,
+                false
+            )
 
         return ViewHolder(view)
     }
@@ -38,11 +38,16 @@ class FavoriteAdapter(
         position: Int
     ) {
 
-        holder.textStore.text = stores[position]
+        val storeName = stores[position]
+
+        holder.txtName.text = storeName
+
+        holder.itemView.setOnClickListener {
+            onClick(storeName)
+        }
     }
 
     override fun getItemCount(): Int {
-
         return stores.size
     }
 }

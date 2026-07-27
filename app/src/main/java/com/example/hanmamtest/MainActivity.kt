@@ -267,7 +267,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
 
                 R.id.nav_profile -> {
-                    Toast.makeText(this, "마이페이지", Toast.LENGTH_SHORT).show()
+                    startActivity(
+                        Intent(this, MyPageActivity::class.java)
+                    )
                     true
                 }
 
