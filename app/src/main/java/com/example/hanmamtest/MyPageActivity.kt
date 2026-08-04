@@ -24,7 +24,7 @@ class MyPageActivity : AppCompatActivity() {
         }
 
         menuSetting.setOnClickListener {
-            // 설정 화면으로 이동
+            startActivity(Intent(this, SettingActivity::class.java))
         }
     }
 }

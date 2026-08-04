@@ -28,6 +28,8 @@ import android.widget.EditText
 import android.view.inputmethod.EditorInfo
 import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
+import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -179,6 +181,23 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        //다크모드 설정 유지
+        val prefs = getSharedPreferences(
+            "setting",
+            Context.MODE_PRIVATE
+        )
+
+        if (prefs.getBoolean("darkMode", false)) {
+            AppCompatDelegate.setDefaultNightMode(
+                AppCompatDelegate.MODE_NIGHT_YES
+            )
+        } else {
+            AppCompatDelegate.setDefaultNightMode(
+                AppCompatDelegate.MODE_NIGHT_NO
+            )
+        }
+
         setContentView(R.layout.activity_main)
 
         val storeName =
