@@ -6,6 +6,7 @@ import android.widget.TextView
 import android.content.Context
 import android.widget.Button
 import android.widget.Toast
+import android.content.Intent
 
 class StoreDetailActivity : AppCompatActivity() {
 
@@ -138,6 +139,24 @@ class StoreDetailActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+
+        val btnWriteReview =
+            findViewById<Button>(R.id.btnWriteReview)
+
+        btnWriteReview.setOnClickListener {
+
+            val intent = Intent(
+                this,
+                WriteReviewActivity::class.java
+            )
+
+            intent.putExtra(
+                "storeName",
+                storeName
+            )
+
+            startActivity(intent)
         }
 
 

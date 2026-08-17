@@ -26,5 +26,17 @@ class MyPageActivity : AppCompatActivity() {
         menuSetting.setOnClickListener {
             startActivity(Intent(this, SettingActivity::class.java))
         }
+
+        findViewById<LinearLayout>(R.id.menuReview)
+            .setOnClickListener {
+
+                val intent = Intent(
+                    this,
+                    MyReviewsActivity::class.java
+                )
+
+                startActivity(intent)
+            }
+
     }
 }
