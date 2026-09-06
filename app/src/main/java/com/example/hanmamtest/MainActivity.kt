@@ -30,6 +30,7 @@ import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.example.hanmamtest.R
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -269,7 +270,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
 
                 R.id.nav_search -> {
-                    Toast.makeText(this, "검색", Toast.LENGTH_SHORT).show()
+                    val intent = Intent(this, SearchActivity::class.java)
+                    startActivity(intent)
                     true
                 }
 

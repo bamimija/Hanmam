@@ -40,6 +40,9 @@
         <activity android:name=".SettingActivity"/>
         <activity android:name=".WriteReviewActivity" />
         <activity android:name=".MyReviewsActivity" />
+        <activity
+            android:name=".SearchActivity"
+            android:windowSoftInputMode="stateVisible" />
 
 
     </application>
