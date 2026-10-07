@@ -28,7 +28,7 @@
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:background="@null"
-            android:hint="케이크 가게 이름 검색"
+            android:hint="케이크 가게 이름, 키워드 검색"
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:textSize="15sp" />
@@ -86,11 +86,36 @@
         android:layout_height="1dp"
         android:background="#E0E0E0" />
 
-    <!-- 최근 검색 목록 -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvSearchHistory"
+    <!-- 최근 검색 목록 / 검색 결과 목록
+         두 RecyclerView를 겹쳐 놓고 검색어 입력 여부에 따라 visibility로 전환한다. -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvSearchHistory"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="visible" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvSearchResults"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- 검색 결과가 0개일 때 보여줄 안내 텍스트 -->
+        <TextView
+            android:id="@+id/tvNoResult"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="검색 결과가 없어요"
+            android:textColor="#999999"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
 </LinearLayout>

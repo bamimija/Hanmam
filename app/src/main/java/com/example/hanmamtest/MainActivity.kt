@@ -31,6 +31,7 @@ import android.widget.ArrayAdapter
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.example.hanmamtest.R
+import android.util.Log
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -41,6 +42,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     //간단한 검색창
     private lateinit var searchBar: AutoCompleteTextView
 
+    // 지도 준비 여부 (Firestore 로딩과 순서를 맞추기 위한 플래그)
+    private var isMapReady = false
 
     companion object {
         // 위치 권한 요청 코드
@@ -103,82 +106,45 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
-    //케이크 가게 마커
-    private val stores = listOf(
-        CakeStore(
-            "카페하이웨스트 익선점",
-            "서울 종로구 돈화문로11다길 18",
-            "당일예약이 가능한 레터링(문구 전용) 케이크 전문점",
-            37.573120,
-            126.990708,
-            "https://www.instagram.com/cafe_highwaist/"
-        ),
-        CakeStore(
-            "바이미디저트",
-            "서울 종로구 대명1길 13 2층",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.582956,
-            127.000789,
-            "https://www.instagram.com/byme_dessert/"
-        ),
-        CakeStore(
-            "라따뚜이케이크",
-            "서울 성동구 무학로 33 152동 1층 B106-1호",
-            "레터링/디자인 케이크 전문점",
-            37.568573,
-            127.027965,
-            "https://www.instagram.com/ratatou_lee_cake"
-        ),
-        CakeStore(
-            "타이파 카페",
-            "서울 성동구 마조로 24 지하1층",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.559845,
-            127.041276,
-            "https://www.instagram.com/typababy.kr"
-        ),
-        CakeStore(
-            "웨스턴챕터",
-            "서울 성동구 서울숲2길 12-8 2층",
-            "다양한 맛의 당일 예약이 가능한 레터링(문구 전용) 케이크 전문점",
-            37.547147,
-            127.039773,
-            "https://www.instagram.com/westernchapter/"
-        ),
-        CakeStore(
-            "케익다방 성수점",
-            "서울 성동구 연무장9길 10-1 2층 202호",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.543133,
-            127.056166,
-            "https://www.instagram.com/cakedabang_ss"
-        ),
-        CakeStore(
-            "어썸스윗 성수",
-            "서울 성동구 뚝섬로 409 3층",
-            "당일 예약이 가능한 레터링 케이크 전문점",
-            37.538672,
-            127.056136,
-            "https://www.instagram.com/awesome_sweet_"
-        ),
-        CakeStore(
-            "케익다방 건대본점",
-            "서울 광진구 동일로20길 83 201호",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.540165,
-            127.068122,
-            "https://www.instagram.com/cakedabang"
-        ),
-        CakeStore(
-            "리피케이크 건대점",
-            "서울 광진구 능동로3라길 13 1층 102호",
-            "레터링/디자인 케이크 전문점",
-            37.534595,
-            127.064844,
-            "https://www.instagram.com/leafy_cake"
-        )
+    // SearchActivity에서 가게를 선택하고 돌아왔을 때 결과를 받는 launcher
+    private val searchLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
 
-    )
+            if (result.resultCode == RESULT_OK) {
+
+                val storeName =
+                    result.data?.getStringExtra("storeName")
+                        ?: return@registerForActivityResult
+
+                val store =
+                    stores.find { it.name == storeName }
+
+                store?.let {
+
+                    naverMap.moveCamera(
+                        CameraUpdate.scrollTo(
+                            LatLng(
+                                it.latitude,
+                                it.longitude
+                            )
+                        )
+                    )
+
+                    showBottomSheet(
+                        it.name,
+                        it.address,
+                        it.description,
+                        it.instagramUrl
+                    )
+                }
+            }
+        }
+
+    // 케이크 가게 목록 - 더 이상 하드코딩하지 않고 Firestore에서 불러온다.
+    // 앱 시작 시에는 비어 있다가, loadStoresFromFirestore() 완료 후 채워진다.
+    private var stores: List<CakeStore> = listOf()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -207,57 +173,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         //검색바
         searchBar = findViewById(R.id.searchBar)
 
-        val storeNames = stores.map {
-            it.name
-        }
-
-
-        val adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_dropdown_item_1line,
-            storeNames
-        )
-
-
-        searchBar.setAdapter(adapter)
-
-        searchBar.setOnItemClickListener { _, _, position, _ ->
-
-
-            val selectedName =
-                storeNames[position]
-
-
-            val store =
-                stores.find {
-                    it.name == selectedName
-                }
-
-
-            store?.let {
-
-
-                naverMap.moveCamera(
-                    CameraUpdate.scrollTo(
-                        LatLng(
-                            it.latitude,
-                            it.longitude
-                        )
-                    )
-                )
-
-
-                showBottomSheet(
-                    it.name,
-                    it.address,
-                    it.description,
-                    it.instagramUrl
-                )
-
-            }
-
-        }
-
         //하단 바
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
 
@@ -271,7 +186,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 R.id.nav_search -> {
                     val intent = Intent(this, SearchActivity::class.java)
-                    startActivity(intent)
+                    searchLauncher.launch(intent)
                     true
                 }
 
@@ -299,7 +214,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
-            val btnNearby = findViewById<Button>(R.id.btnNearby)
+        val btnNearby = findViewById<Button>(R.id.btnNearby)
 
         btnNearby.setOnClickListener {
 
@@ -336,6 +251,73 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 supportFragmentManager.beginTransaction().add(R.id.map_fragment, it).commit()
             }
         mapFragment.getMapAsync(this)
+
+        // 3. 파이어스토어에서 가게 목록 불러오기
+        //    (업로드 코드는 삭제했고, 이제 읽기만 한다)
+        loadStoresFromFirestore()
+    }
+
+    // 파이어스토어에서 "stores" 컬렉션을 읽어와 stores 리스트를 채운다.
+    // 실제 로딩/파싱 로직은 StoreRepository가 담당하고(한 번 불러오면 캐싱해서
+    // SearchActivity 등 다른 화면에서도 재사용), 여기서는 결과를 받아 화면만 갱신한다.
+    private fun loadStoresFromFirestore() {
+        StoreRepository.loadStores(
+            onComplete = { loadedStores ->
+                stores = loadedStores
+
+                Log.d("Firestore", "Loaded ${stores.size} stores")
+
+                // 검색창 자동완성 설정 (데이터가 준비된 후)
+                setupSearchBar()
+
+                // 지도가 이미 준비되어 있으면 마커를 지금 찍는다.
+                if (isMapReady) {
+                    addMarkersToMap()
+                }
+            },
+            onError = { e ->
+                Log.e("Firestore", "Error loading stores", e)
+                Toast.makeText(this, "가게 목록 불러오기 실패: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        )
+    }
+
+    private fun setupSearchBar() {
+        val storeNames = stores.map { it.name }
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_dropdown_item_1line,
+            storeNames
+        )
+
+        searchBar.setAdapter(adapter)
+
+        searchBar.setOnItemClickListener { _, _, position, _ ->
+
+            val selectedName = storeNames[position]
+
+            val store = stores.find { it.name == selectedName }
+
+            store?.let {
+
+                naverMap.moveCamera(
+                    CameraUpdate.scrollTo(
+                        LatLng(
+                            it.latitude,
+                            it.longitude
+                        )
+                    )
+                )
+
+                showBottomSheet(
+                    it.name,
+                    it.address,
+                    it.description,
+                    it.instagramUrl
+                )
+            }
+        }
     }
 
     // 3. 권한 요청 결과 처리 (FusedLocationSource에 권한 결과 전달)
@@ -357,6 +339,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     // 4. 지도가 준비되었을 때 호출되는 콜백
     override fun onMapReady(map: NaverMap) {
         naverMap = map
+        isMapReady = true
 
         // 지도에 위치 소스 지정
         naverMap.locationSource = locationSource
@@ -364,8 +347,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         // 위치 추적 모드 설정 (내 위치 파란 점 표시 및 방향)
         naverMap.locationTrackingMode = LocationTrackingMode.Face
 
+        // 파이어스토어 로딩이 이미 끝나 있으면 바로 마커를 찍는다.
+        if (stores.isNotEmpty()) {
+            addMarkersToMap()
+        }
+    }
 
-        //BottomSheet 마커생성 및 팝업
+    // BottomSheet 마커 생성 및 팝업
+    private fun addMarkersToMap() {
         for (store in stores) {
 
             val marker = Marker()
@@ -385,7 +374,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 true
             }
         }
-
     }
 
     // 인스타 있는 버전 (마커 클릭용)
@@ -510,4 +498,3 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
 }
-

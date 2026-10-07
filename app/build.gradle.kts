@@ -58,7 +58,8 @@ dependencies {
     // 위치 추적(FusedLocationSource)을 위한 Play Services Location
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
-    implementation(platform("com.google.firebase:firebase-bom:34.13.0"))  // 추가
+    implementation(platform("com.google.firebase:firebase-bom:33.10.0"))  // 추가
+    implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-analytics")  // 추가\
 
     implementation("com.google.android.material:material:1.12.0")
