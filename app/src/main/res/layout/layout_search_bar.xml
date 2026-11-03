@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:fitsSystemWindows="true"
     android:background="#FFFFFF">
 
     <!-- 상단 검색바 -->
@@ -32,6 +33,13 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:textSize="15sp" />
+        <ImageView
+            android:id="@+id/btnCamera"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_camera" />
     </LinearLayout>
 
     <!-- 카테고리 칩 -->

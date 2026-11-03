@@ -20,6 +20,9 @@ import com.example.hanmamtest.R // ★ R 파일 import 필수
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 
 // 최근 검색어 아이템 데이터 클래스
 data class SearchHistoryItem(
@@ -104,6 +107,17 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var rvSearchResults: RecyclerView
     private lateinit var tvNoResult: TextView
 
+    // 앨범에서 사진 고르기
+    private val pickImage =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                Toast.makeText(this, "사진 선택됨: $uri", Toast.LENGTH_SHORT).show()
+                // TODO: 이 uri를 SAM3 쪽으로 보내기
+            } else {
+                Toast.makeText(this, "선택 안 함", Toast.LENGTH_SHORT).show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.layout_search_bar)
@@ -116,6 +130,14 @@ class SearchActivity : AppCompatActivity() {
 
         // 1. 뒤로가기 버튼
         btnBack.setOnClickListener { finish() }
+
+        // 카메라(앨범) 버튼
+        val btnCamera = findViewById<ImageView>(R.id.btnCamera)
+        btnCamera.setOnClickListener {
+            pickImage.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
 
         // 2. 키보드 자동으로 올리기
         etSearch.requestFocus()
