@@ -60,12 +60,32 @@
             android:textSize="20sp"
             android:layout_marginTop="24dp"/>
 
+        <!-- 평균 별점 요약 (리뷰가 있을 때만 보임) -->
+        <TextView
+            android:id="@+id/txtRatingSummary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#F5A623"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone"/>
+
+        <!-- 리뷰가 하나도 없을 때만 보이는 안내 문구 -->
         <TextView
             android:id="@+id/txtReview"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="아직 리뷰가 없습니다."
             android:layout_marginTop="8dp"/>
+
+        <!-- 리뷰 목록 (ScrollView 안에 있어서 자체 스크롤은 끈다) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvReviews"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:nestedScrollingEnabled="false"/>
 
     </LinearLayout>
 

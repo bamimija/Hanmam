@@ -293,9 +293,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         searchBar.setAdapter(adapter)
 
-        searchBar.setOnItemClickListener { _, _, position, _ ->
+        searchBar.setOnItemClickListener { parent, _, position, _ ->
 
-            val selectedName = storeNames[position]
+            // position은 "걸러진 목록" 기준 순서라서 storeNames[position]으로 찾으면
+            // 엉뚱한 가게가 나온다. 눌린 항목의 이름을 어댑터에서 직접 가져온다.
+            val selectedName = parent.getItemAtPosition(position) as String
 
             val store = stores.find { it.name == selectedName }
 

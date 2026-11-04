@@ -11,6 +11,7 @@ data class CakeStore(
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
     val instagramUrl: String = "",
+    val imageUrl: String = "",                        // 가게 사진 주소 (없으면 임시 이미지 표시)
     val anniversaries: List<String> = emptyList(),   // 기념일 (군대, 효도, 1주년...)
     val cakeTypes: List<String> = emptyList(),        // 케이크 종류 (레터링, 디자인)
     val characters: List<String> = emptyList(),       // 캐릭터 (루피, 산리오...)
@@ -24,6 +25,22 @@ data class CakeStore(
     val targets: List<String> = emptyList(),          // 타겟
     val tastes: List<String> = emptyList()            // 맛
 ) {
+    // 자동완성 후보로 쓰기 위해 모든 태그(기념일, 캐릭터, 컨셉, 데코 등)를 한 리스트로 합친다.
+    fun allTags(): List<String> {
+        return listOf(
+            anniversaries, cakeTypes, characters, concepts,
+            decorations, objects, seasons, shapes, styles, targets, tastes
+        ).flatten().filter { it.isNotBlank() }
+    }
+
+    // 검색 결과 카드에 보여줄 대표 태그 (최대 4개)
+    fun displayTags(): List<String> {
+        return (cakeTypes + concepts + characters + styles + shapes)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+    }
+
     // 검색 페이지에서 쓰는 함수.
     // 가게 이름, 주소뿐 아니라 캐릭터/컨셉/데코/모양/스타일/맛 등 모든 태그를 통틀어
     // 검색어(keyword)가 포함되어 있으면 true를 반환한다. 대소문자는 구분하지 않는다.

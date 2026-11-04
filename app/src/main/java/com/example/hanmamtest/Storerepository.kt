@@ -46,6 +46,7 @@ object StoreRepository {
                     val latitude = getDoubleField(doc, "latitude")
                     val longitude = getDoubleField(doc, "longitude")
                     val instagramUrl = doc.getString("instagramUrl") ?: ""
+                    val imageUrl = doc.getString("imageUrl") ?: ""
                     val particulars = doc.getString("particulars") ?: ""
 
                     // anniversary1, anniversary2 ... 처럼 번호 붙은 필드들을
@@ -69,6 +70,7 @@ object StoreRepository {
                         latitude = latitude,
                         longitude = longitude,
                         instagramUrl = instagramUrl,
+                        imageUrl = imageUrl,
                         anniversaries = anniversaries,
                         cakeTypes = cakeTypes,
                         characters = characters,
