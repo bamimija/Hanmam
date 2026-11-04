@@ -171,8 +171,8 @@ class SearchResultAdapter(
 // 검색 화면 Activity
 class SearchActivity : AppCompatActivity() {
 
-    // 화면 상태: 입력 전(최근 검색어) / 입력 중(자동완성) / 검색 완료(결과 카드)
-    private enum class Screen { HISTORY, SUGGESTIONS, RESULTS }
+    // 화면 상태: 입력 전(최근 검색어) / 입력 중(자동완성) / 검색 완료(결과 카드) / 사진 검색 결과
+    private enum class Screen { HISTORY, SUGGESTIONS, RESULTS, PHOTO }
 
     private var screen = Screen.HISTORY
 
@@ -194,12 +194,15 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var rvSearchResults: RecyclerView
     private lateinit var tvNoResult: TextView
 
+    // 사진 검색 (카메라 버튼 → 앨범 → PC 검색 서버). 자세한 건 PhotoSearch.kt
+    private lateinit var photoSearch: PhotoSearchController
+
     // 앨범에서 사진 고르기
     private val pickImage =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
-                Toast.makeText(this, "사진 선택됨: $uri", Toast.LENGTH_SHORT).show()
-                // TODO: 이 uri를 SAM3 쪽으로 보내기
+                // 고른 사진을 PC 검색 서버로 보내서 (SAM 3 크롭 → 유사도) 비슷한 케이크가 있는 가게 목록을 받는다
+                photoSearch.search(uri)
             } else {
                 Toast.makeText(this, "선택 안 함", Toast.LENGTH_SHORT).show()
             }
@@ -216,6 +219,15 @@ class SearchActivity : AppCompatActivity() {
         rvSearchResults = findViewById(R.id.rvSearchResults)
         tvNoResult = findViewById(R.id.tvNoResult)
 
+        // 사진 검색 결과도 rvSearchResults 에 보여준다 (어댑터만 바꿔서)
+        photoSearch = PhotoSearchController(
+            activity = this,
+            recyclerView = rvSearchResults,
+            messageView = tvNoResult,
+            onShow = { showScreen(Screen.PHOTO) },
+            onStoreSelected = { store -> selectStore(store) }
+        )
+
         // 폰에 저장해둔 최근 검색어 불러오기 (어댑터를 만들기 전에 채워둔다)
         loadHistory()
 
@@ -230,12 +242,18 @@ class SearchActivity : AppCompatActivity() {
         // 1. 뒤로가기 버튼
         btnBack.setOnClickListener { finish() }
 
-        // 카메라(앨범) 버튼
+        // 카메라(앨범) 버튼: 누르면 앨범 → 사진 검색. 길게 누르면 검색 서버 주소 바꾸기
         val btnCamera = findViewById<ImageView>(R.id.btnCamera)
         btnCamera.setOnClickListener {
-            pickImage.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
+            photoSearch.onCameraClick {
+                pickImage.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+        }
+        btnCamera.setOnLongClickListener {
+            photoSearch.showServerDialog()
+            true
         }
 
         // 2. 키보드 자동으로 올리기
@@ -284,6 +302,7 @@ class SearchActivity : AppCompatActivity() {
                 when (screen) {
                     Screen.SUGGESTIONS -> showSuggestions(etSearch.text.toString())
                     Screen.RESULTS -> renderResults(searchedKeyword)
+                    Screen.PHOTO -> photoSearch.refresh()   // 사진 검색 결과의 가게 이름을 다시 맞춤
                     Screen.HISTORY -> {}
                 }
             },
@@ -317,7 +336,16 @@ class SearchActivity : AppCompatActivity() {
 
         rvSearchHistory.visibility = if (newScreen == Screen.HISTORY) View.VISIBLE else View.GONE
         rvSuggestions.visibility = if (newScreen == Screen.SUGGESTIONS) View.VISIBLE else View.GONE
-        rvSearchResults.visibility = if (newScreen == Screen.RESULTS) View.VISIBLE else View.GONE
+        rvSearchResults.visibility =
+            if (newScreen == Screen.RESULTS || newScreen == Screen.PHOTO) View.VISIBLE else View.GONE
+
+        // 사진 검색 결과와 글자 검색 결과는 같은 목록(rvSearchResults)을 어댑터만 바꿔서 쓴다
+        if (newScreen != Screen.PHOTO) {
+            photoSearch.cancel()
+            if (newScreen == Screen.RESULTS && rvSearchResults.adapter !== resultAdapter) {
+                rvSearchResults.adapter = resultAdapter
+            }
+        }
 
         if (newScreen != Screen.RESULTS) {
             tvNoResult.visibility = View.GONE
