@@ -1,6 +1,5 @@
 package com.example.hanmamtest
 
-import android.content.Context
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -8,8 +7,6 @@ import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import org.json.JSONArray
-import org.json.JSONObject
 
 class WriteReviewActivity : AppCompatActivity() {
 
@@ -22,6 +19,9 @@ class WriteReviewActivity : AppCompatActivity() {
 
         val txtStoreName =
             findViewById<TextView>(R.id.txtReviewStoreName)
+
+        val editNickname =
+            findViewById<EditText>(R.id.editNickname)
 
         val ratingBar =
             findViewById<RatingBar>(R.id.ratingBar)
@@ -39,6 +39,10 @@ class WriteReviewActivity : AppCompatActivity() {
             val rating = ratingBar.rating
             val reviewText =
                 editReview.text.toString().trim()
+
+            // 닉네임을 비워두면 "익명"으로 저장
+            val nickname =
+                editNickname.text.toString().trim().ifEmpty { "익명" }
 
             if (rating == 0f) {
                 Toast.makeText(
@@ -60,66 +64,40 @@ class WriteReviewActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // 리뷰 저장
-            saveReview(
-                storeName,
-                rating,
-                reviewText
+            // 저장하는 동안 버튼을 막아서 중복 등록을 방지
+            btnSubmit.isEnabled = false
+            btnSubmit.text = "등록 중..."
+
+            // 리뷰 저장 (파이어스토어)
+            ReviewRepository.addReview(
+                review = Review(
+                    storeName = storeName,
+                    nickname = nickname,
+                    rating = rating.toInt(),
+                    content = reviewText,
+                    createdAt = System.currentTimeMillis(),
+                    authorId = UserIdentity.getId(this)
+                ),
+                onSuccess = {
+                    Toast.makeText(
+                        this,
+                        "리뷰가 등록되었습니다.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    finish()
+                },
+                onError = { e ->
+                    btnSubmit.isEnabled = true
+                    btnSubmit.text = "리뷰 등록"
+
+                    Toast.makeText(
+                        this,
+                        "리뷰 등록 실패: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             )
-
-            Toast.makeText(
-                this,
-                "리뷰가 등록되었습니다.",
-                Toast.LENGTH_SHORT
-            ).show()
-
-            finish()
         }
-    }
-
-    private fun saveReview(
-        storeName: String,
-        rating: Float,
-        reviewText: String
-    ) {
-
-        val prefs = getSharedPreferences(
-            "review",
-            Context.MODE_PRIVATE
-        )
-
-        val oldReviews =
-            prefs.getString(
-                "reviews",
-                "[]"
-            ) ?: "[]"
-
-        val reviews = JSONArray(oldReviews)
-
-        val review = JSONObject()
-
-        review.put(
-            "storeName",
-            storeName
-        )
-
-        review.put(
-            "rating",
-            rating
-        )
-
-        review.put(
-            "review",
-            reviewText
-        )
-
-        reviews.put(review)
-
-        prefs.edit()
-            .putString(
-                "reviews",
-                reviews.toString()
-            )
-            .apply()
     }
 }

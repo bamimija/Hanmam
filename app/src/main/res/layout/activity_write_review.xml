@@ -34,12 +34,24 @@
         android:stepSize="1.0"
         android:rating="0"/>
 
+    <!-- 닉네임 (비워두면 "익명"으로 저장) -->
+    <EditText
+        android:id="@+id/editNickname"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:hint="닉네임 (비워두면 익명)"
+        android:inputType="text"
+        android:maxLength="12"
+        android:maxLines="1"
+        android:padding="15dp"/>
+
     <!-- 리뷰 내용 -->
     <EditText
         android:id="@+id/editReview"
         android:layout_width="match_parent"
         android:layout_height="150dp"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="12dp"
         android:gravity="top"
         android:hint="리뷰를 작성해주세요."
         android:inputType="textMultiLine"

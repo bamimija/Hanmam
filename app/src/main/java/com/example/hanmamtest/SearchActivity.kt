@@ -2,9 +2,13 @@ package com.example.hanmamtest
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +21,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.hanmamtest.R // ★ R 파일 import 필수
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,7 +67,52 @@ class RecentSearchAdapter(
     override fun getItemCount(): Int = items.size
 }
 
-// 검색 결과(가게 목록) RecyclerView 어댑터
+// 입력 중에 보여주는 자동완성 RecyclerView 어댑터
+// 입력한 글자와 일치하는 부분은 파란색으로 표시한다.
+class SuggestionAdapter(
+    private var items: List<String>,
+    private var query: String,
+    private val onItemClick: (String) -> Unit
+) : RecyclerView.Adapter<SuggestionAdapter.ViewHolder>() {
+
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val tvSuggestion: TextView = view.findViewById(R.id.tvSuggestion)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_suggestion, parent, false)
+        return ViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val text = items[position]
+
+        val spannable = SpannableString(text)
+        val start = text.indexOf(query, ignoreCase = true)
+        if (start >= 0 && query.isNotEmpty()) {
+            spannable.setSpan(
+                ForegroundColorSpan(Color.parseColor("#2F6BFF")),
+                start,
+                start + query.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        holder.tvSuggestion.text = spannable
+
+        holder.itemView.setOnClickListener { onItemClick(text) }
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    fun updateItems(newItems: List<String>, newQuery: String) {
+        items = newItems
+        query = newQuery
+        notifyDataSetChanged()
+    }
+}
+
+// 검색 결과(가게 카드 목록) RecyclerView 어댑터
 class SearchResultAdapter(
     private var items: List<CakeStore>,
     private val onItemClick: (CakeStore) -> Unit
@@ -69,7 +120,10 @@ class SearchResultAdapter(
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val tvName: TextView = view.findViewById(R.id.tvResultName)
+        val tvDescription: TextView = view.findViewById(R.id.tvResultDescription)
+        val tvTags: TextView = view.findViewById(R.id.tvResultTags)
         val tvAddress: TextView = view.findViewById(R.id.tvResultAddress)
+        val ivPhoto: ImageView = view.findViewById(R.id.ivPhoto)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -81,14 +135,33 @@ class SearchResultAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val store = items[position]
         holder.tvName.text = store.name
+        holder.tvDescription.text = store.description
         holder.tvAddress.text = store.address
+
+        // 대표 태그를 "#레터링 #디자인 #산리오" 형태로 보여준다. 태그가 없으면 줄 자체를 숨긴다.
+        val tags = store.displayTags()
+        if (tags.isEmpty()) {
+            holder.tvTags.visibility = View.GONE
+        } else {
+            holder.tvTags.visibility = View.VISIBLE
+            holder.tvTags.text = tags.joinToString(" ") { "#$it" }
+        }
+
+        // 가게 사진: imageUrl이 없으면 임시 이미지(회색 칸 + 아이콘)만 보여준다.
+        // 가게별 사진을 넣을 때는 아래 주석의 Glide 코드를 켜면 된다.
+        if (store.imageUrl.isBlank()) {
+            holder.ivPhoto.visibility = View.GONE
+        } else {
+            holder.ivPhoto.visibility = View.VISIBLE
+            // Glide.with(holder.itemView).load(store.imageUrl).centerCrop().into(holder.ivPhoto)
+        }
 
         holder.itemView.setOnClickListener { onItemClick(store) }
     }
 
     override fun getItemCount(): Int = items.size
 
-    // 검색어가 바뀔 때마다 결과 목록을 새로 갈아끼운다.
+    // 검색할 때마다 결과 목록을 새로 갈아끼운다.
     fun updateItems(newItems: List<CakeStore>) {
         items = newItems
         notifyDataSetChanged()
@@ -98,12 +171,26 @@ class SearchResultAdapter(
 // 검색 화면 Activity
 class SearchActivity : AppCompatActivity() {
 
+    // 화면 상태: 입력 전(최근 검색어) / 입력 중(자동완성) / 검색 완료(결과 카드)
+    private enum class Screen { HISTORY, SUGGESTIONS, RESULTS }
+
+    private var screen = Screen.HISTORY
+
+    // 코드에서 검색창 글자를 바꿀 때(setText) 자동완성이 다시 뜨지 않도록 막는 플래그
+    private var suppressTextWatcher = false
+
+    // 마지막으로 검색 완료한 검색어
+    private var searchedKeyword = ""
+
     private lateinit var searchAdapter: RecentSearchAdapter
     private val historyList = mutableListOf<SearchHistoryItem>()
 
+    private lateinit var suggestionAdapter: SuggestionAdapter
     private lateinit var resultAdapter: SearchResultAdapter
 
+    private lateinit var etSearch: EditText
     private lateinit var rvSearchHistory: RecyclerView
+    private lateinit var rvSuggestions: RecyclerView
     private lateinit var rvSearchResults: RecyclerView
     private lateinit var tvNoResult: TextView
 
@@ -123,10 +210,22 @@ class SearchActivity : AppCompatActivity() {
         setContentView(R.layout.layout_search_bar)
 
         val btnBack = findViewById<ImageView>(R.id.btnBack)
-        val etSearch = findViewById<EditText>(R.id.etSearch)
+        etSearch = findViewById(R.id.etSearch)
         rvSearchHistory = findViewById(R.id.rvSearchHistory)
+        rvSuggestions = findViewById(R.id.rvSuggestions)
         rvSearchResults = findViewById(R.id.rvSearchResults)
         tvNoResult = findViewById(R.id.tvNoResult)
+
+        // 폰에 저장해둔 최근 검색어 불러오기 (어댑터를 만들기 전에 채워둔다)
+        loadHistory()
+
+        // 최근검색 칩: 누르면 검색창을 비우고 최근 검색어 목록으로 돌아간다.
+        findViewById<TextView>(R.id.chipRecent).setOnClickListener {
+            suppressTextWatcher = true
+            etSearch.setText("")
+            suppressTextWatcher = false
+            showScreen(Screen.HISTORY)
+        }
 
         // 1. 뒤로가기 버튼
         btnBack.setOnClickListener { finish() }
@@ -145,23 +244,32 @@ class SearchActivity : AppCompatActivity() {
         imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT)
 
         // 3. 최근 검색어 리사이클러뷰 설정
+        //    최근 검색어를 누르면 그 검색어로 바로 검색한다.
         searchAdapter = RecentSearchAdapter(
             items = historyList,
-            onItemClick = { keyword ->
-                etSearch.setText(keyword)
-                etSearch.setSelection(keyword.length)
-            },
+            onItemClick = { keyword -> performSearch(keyword) },
             onDeleteClick = { position ->
                 if (position in 0 until historyList.size) {
                     historyList.removeAt(position)
                     searchAdapter.notifyItemRemoved(position)
+                    saveHistory()
                 }
             }
         )
         rvSearchHistory.layoutManager = LinearLayoutManager(this)
         rvSearchHistory.adapter = searchAdapter
 
-        // 4. 검색 결과 리사이클러뷰 설정
+        // 4. 자동완성 리사이클러뷰 설정
+        //    자동완성 항목을 누르면 그 단어로 바로 검색한다.
+        suggestionAdapter = SuggestionAdapter(
+            items = emptyList(),
+            query = "",
+            onItemClick = { suggestion -> performSearch(suggestion) }
+        )
+        rvSuggestions.layoutManager = LinearLayoutManager(this)
+        rvSuggestions.adapter = suggestionAdapter
+
+        // 5. 검색 결과 리사이클러뷰 설정
         resultAdapter = SearchResultAdapter(
             items = emptyList(),
             onItemClick = { store -> selectStore(store) }
@@ -169,32 +277,33 @@ class SearchActivity : AppCompatActivity() {
         rvSearchResults.layoutManager = LinearLayoutManager(this)
         rvSearchResults.adapter = resultAdapter
 
-        // 5. 가게 데이터 불러오기 (이미 MainActivity에서 불러왔으면 캐시된 걸 바로 사용)
+        // 6. 가게 데이터 불러오기 (이미 MainActivity에서 불러왔으면 캐시된 걸 바로 사용)
+        //    데이터가 늦게 도착한 경우를 대비해 현재 화면 상태에 맞게 다시 그려준다.
         StoreRepository.loadStores(
-            onComplete = { /* 데이터 준비 완료. 입력 중일 수도 있으니 다시 필터링 */
-                filterStores(etSearch.text.toString())
+            onComplete = {
+                when (screen) {
+                    Screen.SUGGESTIONS -> showSuggestions(etSearch.text.toString())
+                    Screen.RESULTS -> renderResults(searchedKeyword)
+                    Screen.HISTORY -> {}
+                }
             },
             onError = { }
         )
 
-        // 6. 입력할 때마다 실시간으로 필터링
+        // 7. 입력할 때마다 자동완성 갱신 (글자를 지우면 다시 최근 검색어 화면으로)
         etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                filterStores(s?.toString() ?: "")
+                if (suppressTextWatcher) return
+                showSuggestions(s?.toString() ?: "")
             }
         })
 
-        // 7. 검색(엔터) 이벤트 - 최근 검색어로 기록
+        // 8. 키보드의 검색(엔터) 버튼 -> 검색 실행
         etSearch.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val keyword = etSearch.text.toString().trim()
-                if (keyword.isNotEmpty()) {
-                    val currentDate = SimpleDateFormat("MM.dd.", Locale.getDefault()).format(Date())
-                    historyList.add(0, SearchHistoryItem(keyword, currentDate))
-                    searchAdapter.notifyItemInserted(0)
-                }
+                performSearch(etSearch.text.toString())
                 true
             } else {
                 false
@@ -202,27 +311,134 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    // 검색어에 맞게 가게 목록을 필터링해서 결과 리스트를 갱신한다.
-    // 검색어가 비어있으면 최근 검색어 화면을, 아니면 결과 화면을 보여준다.
-    private fun filterStores(keyword: String) {
-        val trimmed = keyword.trim()
+    // 화면 상태에 맞게 세 개의 리스트 중 하나만 보여준다.
+    private fun showScreen(newScreen: Screen) {
+        screen = newScreen
 
-        if (trimmed.isEmpty()) {
-            rvSearchHistory.visibility = View.VISIBLE
-            rvSearchResults.visibility = View.GONE
+        rvSearchHistory.visibility = if (newScreen == Screen.HISTORY) View.VISIBLE else View.GONE
+        rvSuggestions.visibility = if (newScreen == Screen.SUGGESTIONS) View.VISIBLE else View.GONE
+        rvSearchResults.visibility = if (newScreen == Screen.RESULTS) View.VISIBLE else View.GONE
+
+        if (newScreen != Screen.RESULTS) {
             tvNoResult.visibility = View.GONE
+        }
+    }
+
+    // 입력 중: 입력한 글자와 맞는 가게 이름/키워드를 자동완성으로 보여준다.
+    // 검색어가 비어있으면 최근 검색어 화면으로 돌아간다.
+    private fun showSuggestions(keyword: String) {
+        val query = keyword.trim()
+
+        if (query.isEmpty()) {
+            showScreen(Screen.HISTORY)
             return
         }
 
-        rvSearchHistory.visibility = View.GONE
-        rvSearchResults.visibility = View.VISIBLE
+        suggestionAdapter.updateItems(buildSuggestions(query), query)
+        showScreen(Screen.SUGGESTIONS)
+    }
 
+    // 자동완성 후보 만들기: 가게 이름 + 태그(캐릭터, 컨셉 등) 중 검색어가 들어간 것.
+    // 검색어로 시작하는 항목을 먼저, 최대 10개까지 보여준다.
+    private fun buildSuggestions(query: String): List<String> {
+        val stores = StoreRepository.stores
+
+        val names = stores.map { it.name }
+        val tags = stores.flatMap { it.allTags() }
+
+        return (names + tags)
+            .distinct()
+            .filter { it.contains(query, ignoreCase = true) }
+            .sortedBy { if (it.startsWith(query, ignoreCase = true)) 0 else 1 }
+            .take(10)
+    }
+
+    // 검색 실행: 엔터 / 자동완성 선택 / 최근 검색어 선택 모두 여기로 온다.
+    private fun performSearch(keyword: String) {
+        val query = keyword.trim()
+        if (query.isEmpty()) return
+
+        // 검색창 글자를 검색어로 맞춰준다 (자동완성이 다시 뜨지 않게 막고)
+        suppressTextWatcher = true
+        etSearch.setText(query)
+        etSearch.setSelection(query.length)
+        suppressTextWatcher = false
+
+        // 키보드 내리기
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(etSearch.windowToken, 0)
+        etSearch.clearFocus()
+
+        addToHistory(query)
+
+        searchedKeyword = query
+        renderResults(query)
+    }
+
+    // 검색어에 맞는 가게 카드 목록을 화면에 그린다.
+    private fun renderResults(query: String) {
         // 가게 이름, 주소, 설명뿐 아니라 캐릭터/컨셉/데코/모양/스타일/맛 등
         // 모든 태그를 통틀어 검색어가 포함된 가게를 찾는다.
-        val filtered = StoreRepository.stores.filter { it.matchesKeyword(trimmed) }
+        val filtered = StoreRepository.stores.filter { it.matchesKeyword(query) }
 
         resultAdapter.updateItems(filtered)
+        showScreen(Screen.RESULTS)
         tvNoResult.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    // 최근 검색어에 추가 (같은 검색어가 있으면 지우고 맨 위로 올린다)
+    private fun addToHistory(keyword: String) {
+        historyList.removeAll { it.keyword == keyword }
+
+        val currentDate = SimpleDateFormat("MM.dd.", Locale.getDefault()).format(Date())
+        historyList.add(0, SearchHistoryItem(keyword, currentDate))
+
+        // 최근 검색어는 최대 20개까지만 보관한다.
+        while (historyList.size > 20) {
+            historyList.removeAt(historyList.size - 1)
+        }
+
+        searchAdapter.notifyDataSetChanged()
+        saveHistory()
+    }
+
+    // 최근 검색어를 폰(SharedPreferences)에 저장해서 앱을 껐다 켜도 남게 한다.
+    private fun saveHistory() {
+        val array = JSONArray()
+        for (item in historyList) {
+            val json = JSONObject()
+            json.put("keyword", item.keyword)
+            json.put("date", item.date)
+            array.put(json)
+        }
+
+        getSharedPreferences("search_history", Context.MODE_PRIVATE)
+            .edit()
+            .putString("history", array.toString())
+            .apply()
+    }
+
+    // 저장해둔 최근 검색어를 불러온다.
+    private fun loadHistory() {
+        val saved = getSharedPreferences("search_history", Context.MODE_PRIVATE)
+            .getString("history", "[]") ?: "[]"
+
+        historyList.clear()
+
+        try {
+            val array = JSONArray(saved)
+            for (i in 0 until array.length()) {
+                val json = array.getJSONObject(i)
+                historyList.add(
+                    SearchHistoryItem(
+                        json.getString("keyword"),
+                        json.getString("date")
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // 저장된 값이 깨져 있으면 무시하고 빈 목록으로 시작
+        }
     }
 
     // 검색 결과에서 가게를 선택했을 때: 선택한 가게 이름을 결과로 돌려주며 화면을 닫는다.
