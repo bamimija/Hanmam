@@ -25,12 +25,26 @@ data class CakeStore(
     val targets: List<String> = emptyList(),          // 타겟
     val tastes: List<String> = emptyList()            // 맛
 ) {
+    companion object {
+        // 특이사항 중에서 키워드로 보여줄 것들. 나중에 "주차 가능" 같은 걸 넣고 싶으면 여기에 추가한다.
+        val PARTICULAR_KEYWORDS = listOf("당일 예약")
+    }
+
+    // 특이사항 문장 안에 정해둔 키워드가 들어 있으면 그 키워드만 돌려준다.
+    // 예: "당일 예약 가능", "당일 예약 가능 문의", "당일 예약 가능, 다양한 맛" -> 전부 "당일 예약" 하나로 묶인다
+    // (띄어쓰기는 무시하고 비교한다)
+    fun particularKeywords(): List<String> {
+        val plain = particulars.replace(" ", "")
+        return PARTICULAR_KEYWORDS.filter { plain.contains(it.replace(" ", "")) }
+    }
+
     // 자동완성 후보로 쓰기 위해 모든 태그(기념일, 캐릭터, 컨셉, 데코 등)를 한 리스트로 합친다.
     fun allTags(): List<String> {
-        return listOf(
+        // 특이사항은 문장 전체가 아니라, 정해둔 키워드(예: "당일 예약")만 같이 넣는다.
+        return (listOf(
             anniversaries, cakeTypes, characters, concepts,
             decorations, objects, seasons, shapes, styles, targets, tastes
-        ).flatten().filter { it.isNotBlank() }
+        ).flatten() + particularKeywords()).filter { it.isNotBlank() }
     }
 
     // 검색 결과 카드에 보여줄 대표 태그 (최대 4개)
@@ -47,15 +61,16 @@ data class CakeStore(
     fun matchesKeyword(keyword: String): Boolean {
         if (keyword.isBlank()) return true
 
-        val q = keyword.trim()
+        // 띄어쓰기는 무시하고 비교한다. ("당일예약"을 쳐도 "당일 예약 가능"이 잡히도록)
+        val q = keyword.replace(" ", "")
 
         val simpleFields = listOf(name, address, description, particulars)
-        if (simpleFields.any { it.contains(q, ignoreCase = true) }) return true
+        if (simpleFields.any { it.replace(" ", "").contains(q, ignoreCase = true) }) return true
 
         val tagFields = listOf(
             anniversaries, cakeTypes, characters, concepts,
             decorations, objects, seasons, shapes, styles, targets, tastes
         )
-        return tagFields.any { tags -> tags.any { it.contains(q, ignoreCase = true) } }
+        return tagFields.any { tags -> tags.any { it.replace(" ", "").contains(q, ignoreCase = true) } }
     }
 }

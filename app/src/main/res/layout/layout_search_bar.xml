@@ -3,7 +3,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:fitsSystemWindows="true"
     android:background="#FFFFFF">
 
     <!-- 상단 검색바 -->
@@ -33,13 +32,6 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:textSize="15sp" />
-        <ImageView
-            android:id="@+id/btnCamera"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="8dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_camera" />
     </LinearLayout>
 
     <!-- 카테고리 칩 -->
@@ -75,6 +67,43 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="#E0E0E0" />
+
+    <!-- 정렬 버튼: 검색순 | 내 거리순 (검색 결과 화면에서만 보임) -->
+    <LinearLayout
+        android:id="@+id/layoutSort"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvSortRelevance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="6dp"
+            android:text="검색순"
+            android:textColor="#111111"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="12dp"
+            android:layout_marginHorizontal="6dp"
+            android:background="#DDDDDD" />
+
+        <TextView
+            android:id="@+id/tvSortDistance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="6dp"
+            android:text="내 거리순"
+            android:textColor="#999999"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <!-- 최근 검색 목록 / 검색 결과 목록
          두 RecyclerView를 겹쳐 놓고 검색어 입력 여부에 따라 visibility로 전환한다. -->
