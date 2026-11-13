@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:fitsSystemWindows="true"
     android:background="#FFFFFF">
 
     <!-- 상단 검색바 -->
@@ -32,6 +33,15 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:textSize="15sp" />
+
+        <!-- 사진 검색(카메라) 버튼 -->
+        <ImageView
+            android:id="@+id/btnCamera"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_camera" />
     </LinearLayout>
 
     <!-- 카테고리 칩 -->
@@ -47,6 +57,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
+            <!-- 최근검색 칩: 누르면 최근 검색어 목록으로 돌아간다 -->
             <TextView
                 android:id="@+id/chipRecent"
                 android:layout_width="wrap_content"
@@ -59,7 +70,6 @@
                 android:textColor="#FFFFFF"
                 android:textSize="13sp" />
 
-
         </LinearLayout>
     </HorizontalScrollView>
 
@@ -68,7 +78,7 @@
         android:layout_height="1dp"
         android:background="#E0E0E0" />
 
-    <!-- 정렬 버튼: 검색순 | 내 거리순 (검색 결과 화면에서만 보임) -->
+    <!-- 정렬 버튼: 검색순 | 내 거리순 (글자 검색 결과 화면에서만 보임) -->
     <LinearLayout
         android:id="@+id/layoutSort"
         android:layout_width="match_parent"
@@ -105,8 +115,9 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- 최근 검색 목록 / 검색 결과 목록
-         두 RecyclerView를 겹쳐 놓고 검색어 입력 여부에 따라 visibility로 전환한다. -->
+    <!-- 최근 검색 목록 / 자동완성 목록 / 검색 결과 목록
+         세 RecyclerView를 겹쳐 놓고 화면 상태에 따라 visibility로 전환한다.
+         (사진 검색 결과도 rvSearchResults에 어댑터만 바꿔서 보여준다) -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -130,7 +141,7 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <!-- 검색 결과가 0개일 때 보여줄 안내 텍스트 -->
+        <!-- 검색 결과가 0개일 때 보여줄 안내 텍스트 (사진 검색 메시지도 여기에 표시) -->
         <TextView
             android:id="@+id/tvNoResult"
             android:layout_width="wrap_content"
