@@ -3,6 +3,8 @@ package com.example.hanmamtest
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.location.Location
 import android.os.Bundle
 import android.text.Editable
 import android.text.Spannable
@@ -17,6 +19,9 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,9 +31,6 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import android.widget.Toast
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 
 // 최근 검색어 아이템 데이터 클래스
 data class SearchHistoryItem(
@@ -67,45 +69,100 @@ class RecentSearchAdapter(
     override fun getItemCount(): Int = items.size
 }
 
-// 입력 중에 보여주는 자동완성 RecyclerView 어댑터
+// 자동완성 한 줄: 키워드(검색어) 또는 장소(가게)
+sealed class SuggestionItem {
+    data class Keyword(val text: String) : SuggestionItem()
+    data class Place(val store: CakeStore) : SuggestionItem()
+}
+
+// 입력 중에 보여주는 자동완성 RecyclerView 어댑터 (네이버 지도처럼 키워드 / 장소를 나눠서 보여준다)
+// - 키워드 줄: 돋보기 아이콘 + 단어. 누르면 그 단어로 검색한 결과 목록으로 간다.
+// - 장소 줄: 핀 아이콘 + 가게 이름 + 종류 + 주소. 누르면 바로 그 가게로 이동한다.
 // 입력한 글자와 일치하는 부분은 파란색으로 표시한다.
 class SuggestionAdapter(
-    private var items: List<String>,
+    private var items: List<SuggestionItem>,
     private var query: String,
-    private val onItemClick: (String) -> Unit
-) : RecyclerView.Adapter<SuggestionAdapter.ViewHolder>() {
+    private val onKeywordClick: (String) -> Unit,
+    private val onPlaceClick: (CakeStore) -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+    companion object {
+        private const val TYPE_KEYWORD = 0
+        private const val TYPE_PLACE = 1
+    }
+
+    class KeywordViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val tvSuggestion: TextView = view.findViewById(R.id.tvSuggestion)
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_suggestion, parent, false)
-        return ViewHolder(view)
+    class PlaceViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val tvName: TextView = view.findViewById(R.id.tvPlaceName)
+        val tvCategory: TextView = view.findViewById(R.id.tvPlaceCategory)
+        val tvAddress: TextView = view.findViewById(R.id.tvPlaceAddress)
     }
 
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val text = items[position]
-
-        val spannable = SpannableString(text)
-        val start = text.indexOf(query, ignoreCase = true)
-        if (start >= 0 && query.isNotEmpty()) {
-            spannable.setSpan(
-                ForegroundColorSpan(Color.parseColor("#2F6BFF")),
-                start,
-                start + query.length,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
+    override fun getItemViewType(position: Int): Int {
+        return when (items[position]) {
+            is SuggestionItem.Keyword -> TYPE_KEYWORD
+            is SuggestionItem.Place -> TYPE_PLACE
         }
-        holder.tvSuggestion.text = spannable
+    }
 
-        holder.itemView.setOnClickListener { onItemClick(text) }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+
+        return if (viewType == TYPE_KEYWORD) {
+            KeywordViewHolder(inflater.inflate(R.layout.item_suggestion, parent, false))
+        } else {
+            PlaceViewHolder(inflater.inflate(R.layout.item_suggestion_place, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = items[position]) {
+            is SuggestionItem.Keyword -> {
+                val keywordHolder = holder as KeywordViewHolder
+                keywordHolder.tvSuggestion.text = highlight(item.text)
+                keywordHolder.itemView.setOnClickListener { onKeywordClick(item.text) }
+            }
+            is SuggestionItem.Place -> {
+                val placeHolder = holder as PlaceViewHolder
+                placeHolder.tvName.text = highlight(item.store.name)
+                placeHolder.tvCategory.text = item.store.cakeTypes.joinToString(",")
+                placeHolder.tvAddress.text = item.store.address
+                placeHolder.itemView.setOnClickListener { onPlaceClick(item.store) }
+            }
+        }
     }
 
     override fun getItemCount(): Int = items.size
 
-    fun updateItems(newItems: List<String>, newQuery: String) {
+    // 입력한 글자와 일치하는 부분만 파란색으로 만든다. (띄어쓰기는 무시하고 찾는다)
+    private fun highlight(text: String): SpannableString {
+        val spannable = SpannableString(text)
+
+        val normQuery = query.replace(" ", "")
+        if (normQuery.isEmpty()) return spannable
+
+        // 띄어쓰기를 뺀 글자들이 원래 문장 어디에 있었는지 위치를 기억해둔다.
+        val positions = text.indices.filter { text[it] != ' ' }
+        val normalized = positions.map { text[it] }.joinToString("")
+
+        val idx = normalized.indexOf(normQuery, ignoreCase = true)
+        if (idx >= 0) {
+            val start = positions[idx]
+            val end = positions[idx + normQuery.length - 1] + 1
+            spannable.setSpan(
+                ForegroundColorSpan(Color.parseColor("#2F6BFF")),
+                start,
+                end,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return spannable
+    }
+
+    fun updateItems(newItems: List<SuggestionItem>, newQuery: String) {
         items = newItems
         query = newQuery
         notifyDataSetChanged()
@@ -118,12 +175,16 @@ class SearchResultAdapter(
     private val onItemClick: (CakeStore) -> Unit
 ) : RecyclerView.Adapter<SearchResultAdapter.ViewHolder>() {
 
+    // 가게 이름 -> 내 위치에서의 거리(미터). 내 위치를 모르면 비어 있다.
+    private var distances: Map<String, Float> = emptyMap()
+
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val tvName: TextView = view.findViewById(R.id.tvResultName)
         val tvDescription: TextView = view.findViewById(R.id.tvResultDescription)
         val tvTags: TextView = view.findViewById(R.id.tvResultTags)
         val tvAddress: TextView = view.findViewById(R.id.tvResultAddress)
         val ivPhoto: ImageView = view.findViewById(R.id.ivPhoto)
+        val tvDistance: TextView = view.findViewById(R.id.tvResultDistance)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -137,6 +198,20 @@ class SearchResultAdapter(
         holder.tvName.text = store.name
         holder.tvDescription.text = store.description
         holder.tvAddress.text = store.address
+
+        // 내 위치에서의 거리: 1km 미만은 "791m", 이상은 "2.6km"로 보여준다.
+        val distance = distances[store.name]
+        if (distance == null) {
+            holder.tvDistance.visibility = View.GONE
+        } else {
+            holder.tvDistance.visibility = View.VISIBLE
+            holder.tvDistance.text =
+                if (distance < 1000f) {
+                    "${distance.toInt()}m"
+                } else {
+                    String.format(Locale.US, "%.1fkm", distance / 1000f)
+                }
+        }
 
         // 대표 태그를 "#레터링 #디자인 #산리오" 형태로 보여준다. 태그가 없으면 줄 자체를 숨긴다.
         val tags = store.displayTags()
@@ -162,8 +237,9 @@ class SearchResultAdapter(
     override fun getItemCount(): Int = items.size
 
     // 검색할 때마다 결과 목록을 새로 갈아끼운다.
-    fun updateItems(newItems: List<CakeStore>) {
+    fun updateItems(newItems: List<CakeStore>, newDistances: Map<String, Float> = emptyMap()) {
         items = newItems
+        distances = newDistances
         notifyDataSetChanged()
     }
 }
@@ -182,6 +258,13 @@ class SearchActivity : AppCompatActivity() {
     // 마지막으로 검색 완료한 검색어
     private var searchedKeyword = ""
 
+    // 내 위치 (지도 화면에서 넘겨받는다. 위치를 못 잡았으면 null)
+    private var userLat: Double? = null
+    private var userLng: Double? = null
+
+    // 정렬 방식: false = 검색순, true = 내 거리순
+    private var sortByDistance = false
+
     private lateinit var searchAdapter: RecentSearchAdapter
     private val historyList = mutableListOf<SearchHistoryItem>()
 
@@ -193,6 +276,9 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var rvSuggestions: RecyclerView
     private lateinit var rvSearchResults: RecyclerView
     private lateinit var tvNoResult: TextView
+    private lateinit var layoutSort: View
+    private lateinit var tvSortRelevance: TextView
+    private lateinit var tvSortDistance: TextView
 
     // 사진 검색 (카메라 버튼 → 앨범 → PC 검색 서버). 자세한 건 PhotoSearch.kt
     private lateinit var photoSearch: PhotoSearchController
@@ -218,6 +304,9 @@ class SearchActivity : AppCompatActivity() {
         rvSuggestions = findViewById(R.id.rvSuggestions)
         rvSearchResults = findViewById(R.id.rvSearchResults)
         tvNoResult = findViewById(R.id.tvNoResult)
+        layoutSort = findViewById(R.id.layoutSort)
+        tvSortRelevance = findViewById(R.id.tvSortRelevance)
+        tvSortDistance = findViewById(R.id.tvSortDistance)
 
         // 사진 검색 결과도 rvSearchResults 에 보여준다 (어댑터만 바꿔서)
         photoSearch = PhotoSearchController(
@@ -227,6 +316,17 @@ class SearchActivity : AppCompatActivity() {
             onShow = { showScreen(Screen.PHOTO) },
             onStoreSelected = { store -> selectStore(store) }
         )
+
+        // 지도 화면에서 넘겨준 내 위치 받기 (없으면 거리순을 쓸 수 없다)
+        if (intent.hasExtra("userLat") && intent.hasExtra("userLng")) {
+            userLat = intent.getDoubleExtra("userLat", 0.0)
+            userLng = intent.getDoubleExtra("userLng", 0.0)
+        }
+
+        // 정렬 버튼: 검색순 / 내 거리순
+        tvSortRelevance.setOnClickListener { selectSort(false) }
+        tvSortDistance.setOnClickListener { selectSort(true) }
+        updateSortButtons()
 
         // 폰에 저장해둔 최근 검색어 불러오기 (어댑터를 만들기 전에 채워둔다)
         loadHistory()
@@ -282,7 +382,11 @@ class SearchActivity : AppCompatActivity() {
         suggestionAdapter = SuggestionAdapter(
             items = emptyList(),
             query = "",
-            onItemClick = { suggestion -> performSearch(suggestion) }
+            onKeywordClick = { keyword -> performSearch(keyword) },
+            onPlaceClick = { store ->
+                addToHistory(store.name)
+                selectStore(store)
+            }
         )
         rvSuggestions.layoutManager = LinearLayoutManager(this)
         rvSuggestions.adapter = suggestionAdapter
@@ -338,6 +442,7 @@ class SearchActivity : AppCompatActivity() {
         rvSuggestions.visibility = if (newScreen == Screen.SUGGESTIONS) View.VISIBLE else View.GONE
         rvSearchResults.visibility =
             if (newScreen == Screen.RESULTS || newScreen == Screen.PHOTO) View.VISIBLE else View.GONE
+        layoutSort.visibility = if (newScreen == Screen.RESULTS) View.VISIBLE else View.GONE
 
         // 사진 검색 결과와 글자 검색 결과는 같은 목록(rvSearchResults)을 어댑터만 바꿔서 쓴다
         if (newScreen != Screen.PHOTO) {
@@ -362,23 +467,53 @@ class SearchActivity : AppCompatActivity() {
             return
         }
 
-        suggestionAdapter.updateItems(buildSuggestions(query), query)
+        val items = buildSuggestions(query)
+        suggestionAdapter.updateItems(items, query)
         showScreen(Screen.SUGGESTIONS)
+
+        // 키워드도 장소도 하나도 없으면 안내 문구를 보여준다.
+        tvNoResult.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    // 자동완성 후보 만들기: 가게 이름 + 태그(캐릭터, 컨셉 등) 중 검색어가 들어간 것.
-    // 검색어로 시작하는 항목을 먼저, 최대 10개까지 보여준다.
-    private fun buildSuggestions(query: String): List<String> {
+    // 자동완성 후보 만들기 (네이버 지도처럼 키워드 / 장소로 나눈다)
+    // - 키워드: 태그(캐릭터, 컨셉 등)에서 괄호 설명을 뗀 단어 중 검색어가 들어간 것. 검색어로 시작하는 것을 먼저, 최대 3개.
+    // - 장소: 이름에 검색어가 들어간 가게를 먼저, 그다음 태그에 들어간 가게. 최대 10개.
+    private fun buildSuggestions(query: String): List<SuggestionItem> {
         val stores = StoreRepository.stores
 
-        val names = stores.map { it.name }
-        val tags = stores.flatMap { it.allTags() }
+        // 띄어쓰기는 무시하고 비교한다.
+        val q = query.replace(" ", "")
 
-        return (names + tags)
+        // "당일 예약" 같은 정해둔 특이사항 키워드 (띄어쓰기 뺀 형태)
+        val particularPlain = CakeStore.PARTICULAR_KEYWORDS.map { it.plain() }
+
+        val keywords = stores
+            .flatMap { it.allTags() }
+            // "레터링(문구만)" 처럼 괄호가 붙은 태그는 괄호 앞부분("레터링")만 키워드로 쓴다.
+            .map { it.substringBefore("(").substringBefore("（").trim() }
+            .filter { it.isNotEmpty() }
+            // "당일 예약 가능 문의" 처럼 "당일 예약"에 뭔가 더 붙은 문구는 키워드에서 뺀다.
+            .filter { kw ->
+                particularPlain.none { p -> kw.plain().contains(p) && kw.plain() != p }
+            }
             .distinct()
-            .filter { it.contains(query, ignoreCase = true) }
-            .sortedBy { if (it.startsWith(query, ignoreCase = true)) 0 else 1 }
-            .take(10)
+            .filter { it.plain().contains(q, ignoreCase = true) }
+            .sortedBy { if (it.plain().startsWith(q, ignoreCase = true)) 0 else 1 }
+            .take(3)
+
+        val nameMatches = stores
+            .filter { it.name.plain().contains(q, ignoreCase = true) }
+            .sortedBy { if (it.name.plain().startsWith(q, ignoreCase = true)) 0 else 1 }
+
+        val tagMatches = stores.filter { store ->
+            store !in nameMatches &&
+                    store.allTags().any { it.plain().contains(q, ignoreCase = true) }
+        }
+
+        val places = (nameMatches + tagMatches).take(10)
+
+        return keywords.map { SuggestionItem.Keyword(it) } +
+                places.map { SuggestionItem.Place(it) }
     }
 
     // 검색 실행: 엔터 / 자동완성 선택 / 최근 검색어 선택 모두 여기로 온다.
@@ -403,15 +538,79 @@ class SearchActivity : AppCompatActivity() {
         renderResults(query)
     }
 
-    // 검색어에 맞는 가게 카드 목록을 화면에 그린다.
+    // 띄어쓰기를 뺀 글자 (비교할 때 띄어쓰기를 무시하려고 쓴다)
+    private fun String.plain(): String = this.replace(" ", "")
+
+    // 내 위치에서 가게까지의 거리(미터). 내 위치를 모르면 null.
+    private fun distanceMeter(store: CakeStore): Float? {
+        val lat = userLat ?: return null
+        val lng = userLng ?: return null
+
+        val results = FloatArray(1)
+        Location.distanceBetween(lat, lng, store.latitude, store.longitude, results)
+        return results[0]
+    }
+
+    // 정렬 버튼을 눌렀을 때: 검색순 / 내 거리순으로 바꾸고 결과를 다시 정렬한다.
+    private fun selectSort(byDistance: Boolean) {
+        if (byDistance && userLat == null) {
+            Toast.makeText(
+                this,
+                "현재 위치를 확인할 수 없어 거리순으로 볼 수 없어요",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        sortByDistance = byDistance
+        updateSortButtons()
+
+        if (screen == Screen.RESULTS) {
+            renderResults(searchedKeyword)
+        }
+    }
+
+    // 선택된 정렬은 진하게(검정+굵게), 선택 안 된 정렬은 연하게(회색) 표시한다.
+    private fun updateSortButtons() {
+        tvSortRelevance.setTextColor(Color.parseColor(if (!sortByDistance) "#111111" else "#999999"))
+        tvSortRelevance.setTypeface(null, if (!sortByDistance) Typeface.BOLD else Typeface.NORMAL)
+
+        tvSortDistance.setTextColor(Color.parseColor(if (sortByDistance) "#111111" else "#999999"))
+        tvSortDistance.setTypeface(null, if (sortByDistance) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    // 검색어에 맞는 가게 카드 목록을 정렬해서 화면에 그린다.
     private fun renderResults(query: String) {
+        val q = query.plain()
+
         // 가게 이름, 주소, 설명뿐 아니라 캐릭터/컨셉/데코/모양/스타일/맛 등
         // 모든 태그를 통틀어 검색어가 포함된 가게를 찾는다.
-        val filtered = StoreRepository.stores.filter { it.matchesKeyword(query) }
+        val matched = StoreRepository.stores.filter { it.matchesKeyword(query) }
 
-        resultAdapter.updateItems(filtered)
+        // 내 위치에서 각 가게까지의 거리 (내 위치를 모르면 비어 있다)
+        val distances = HashMap<String, Float>()
+        for (store in matched) {
+            distanceMeter(store)?.let { distances[store.name] = it }
+        }
+
+        val sorted = if (sortByDistance && distances.isNotEmpty()) {
+            // 내 거리순: 가까운 가게부터
+            matched.sortedBy { distances[it.name] ?: Float.MAX_VALUE }
+        } else {
+            // 검색순: 이름이 검색어로 시작하는 가게 -> 이름에 검색어가 들어간 가게 -> 나머지
+            matched.sortedBy {
+                val name = it.name.plain()
+                when {
+                    name.startsWith(q, ignoreCase = true) -> 0
+                    name.contains(q, ignoreCase = true) -> 1
+                    else -> 2
+                }
+            }
+        }
+
+        resultAdapter.updateItems(sorted, distances)
         showScreen(Screen.RESULTS)
-        tvNoResult.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        tvNoResult.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
     }
 
     // 최근 검색어에 추가 (같은 검색어가 있으면 지우고 맨 위로 올린다)

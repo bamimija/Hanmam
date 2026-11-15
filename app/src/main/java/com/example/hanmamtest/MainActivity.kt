@@ -186,6 +186,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 R.id.nav_search -> {
                     val intent = Intent(this, SearchActivity::class.java)
+
+                    // 검색 화면의 "내 거리순" 정렬에 쓰도록 내 위치를 같이 넘겨준다.
+                    // (내 위치를 아직 못 잡았으면 넘기지 않고, 검색 화면에서 거리순이 꺼진다)
+                    if (::naverMap.isInitialized && naverMap.locationOverlay.isVisible) {
+                        val userLocation = naverMap.locationOverlay.position
+                        intent.putExtra("userLat", userLocation.latitude)
+                        intent.putExtra("userLng", userLocation.longitude)
+                    }
+
                     searchLauncher.launch(intent)
                     true
                 }
