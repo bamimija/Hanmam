@@ -19,6 +19,9 @@ package com.example.hanmamtest
 //    results = 가게 목록 (이미 유사도 순 정렬 + 컷 + 가게별 1장). 앱에서 다시 정렬·컷 할 필요 없음.
 //  · 서버 가게 이름(크롤링) ↔ 앱 가게(Firestore 문서 ID)는 이름으로 맞춘다 (findStore).
 //    안 맞는 가게는 Logcat 에 "앱 가게 목록에 없는 가게" 로 찍힌다.
+//  · 키워드 (서버의 DINOv3 키워드 분류기): 찍은 케이크 키워드는 맨 위 줄에, 가게마다 대표 사진 키워드는 카드에
+//    "#리본 #귀여운" 처럼 보여준다. 찍은 케이크와 겹치는 키워드는 파란 굵은 글씨, 나머지는 회색.
+//    순서는 여전히 사진 유사도 순 (키워드는 순서에 안 들어감). 서버에서 키워드가 꺼져 있으면 예전 화면과 같다.
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -31,6 +34,10 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.Base64
 import android.util.Log
 import android.util.LruCache
@@ -48,6 +55,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -68,7 +76,9 @@ data class PhotoMatch(
     val score: Double,          // 유사도 (1에 가까울수록 비슷)
     val imageId: String,        // 제일 비슷한 사진 번호
     val photoUrl: String,       // 그 사진 주소 (서버 주소까지 붙인 전체 주소)
-    val similarCount: Int       // 이 가게 사진 중 컷을 넘는 장수
+    val similarCount: Int,      // 이 가게 사진 중 컷을 넘는 장수
+    val keywords: List<String> = emptyList(),        // 그 사진(대표 사진)의 키워드
+    val matchedKeywords: List<String> = emptyList()  // 그중 찍은 케이크 키워드와 겹치는 것
 )
 
 data class PhotoSearchResult(
@@ -77,7 +87,9 @@ data class PhotoSearchResult(
     val results: List<PhotoMatch>,      // 컷을 넘는 가게 (유사도 높은 순, 서버가 정렬해 줌)
     val belowCut: List<PhotoMatch>,     // 컷 바로 아래 가게 (found 가 false 일 때 '그나마 가까운 가게')
     val cakeFound: Boolean,             // false 면 SAM 3 가 케이크를 못 찾아서 사진 전체로 비교한 것
-    val cropImage: Bitmap?              // SAM 3 가 잘라낸 사진 (결과 맨 위에 보여줌)
+    val cropImage: Bitmap?,             // SAM 3 가 잘라낸 사진 (결과 맨 위에 보여줌)
+    val queryKeywords: List<String> = emptyList(),   // 찍은 케이크에 붙은 키워드 (DINOv3)
+    val keywordsOn: Boolean = false                  // 서버에서 키워드가 켜져 있는지
 )
 
 // 서버와 주고받는 부분. search(), health() 는 오래 걸리니 꼭 백그라운드 스레드에서 부른다.
@@ -115,7 +127,9 @@ object PhotoSearchApi {
             conn.connectTimeout = 5_000
             conn.readTimeout = 10_000
             val j = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-            return "가게 ${j.optInt("stores")}곳 · 사진 ${j.optInt("count")}장 · 컷 ${j.optDouble("min_score")}"
+            val kw = j.optString("keywords")
+            return "가게 ${j.optInt("stores")}곳 · 사진 ${j.optInt("count")}장 · 컷 ${j.optDouble("min_score")}" +
+                    (if (kw.isNotBlank()) " · 키워드 $kw" else "")
         } finally {
             conn.disconnect()
         }
@@ -170,19 +184,34 @@ object PhotoSearchApi {
                     score = o.optDouble("score", 0.0),
                     imageId = o.optString("image_id"),
                     photoUrl = base + o.optString("photo_url") + "?size=400",
-                    similarCount = o.optInt("similar_count", 1)
+                    similarCount = o.optInt("similar_count", 1),
+                    keywords = strings(o.optJSONArray("keywords")),
+                    matchedKeywords = strings(o.optJSONArray("matched_keywords"))
                 )
             }
         }
         val q = j.optJSONObject("query")
+        // query.keywords = [{"keyword": "리본", "category": "장식", "score": 0.91}, ...] → ["리본", ...]
+        val qk = q?.optJSONArray("keywords")
+        val queryKeywords = if (qk == null) emptyList() else (0 until qk.length()).mapNotNull { i ->
+            qk.optJSONObject(i)?.optString("keyword")?.takeIf { it.isNotBlank() }
+        }
         return PhotoSearchResult(
             found = j.optBoolean("found", false),
             minScore = j.optDouble("min_score", 0.0),
             results = list("results"),
             belowCut = list("below_cut"),
             cakeFound = q?.optBoolean("cake_found", true) ?: true,
-            cropImage = decodeDataUrl(q?.optString("crop_image") ?: "")
+            cropImage = decodeDataUrl(q?.optString("crop_image") ?: ""),
+            queryKeywords = queryKeywords,
+            keywordsOn = j.optBoolean("keywords_on", false)
         )
+    }
+
+    // ["리본", "귀여운"] 같은 글자 배열 → List<String> (없으면 빈 목록)
+    private fun strings(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
     }
 
     // "data:image/jpeg;base64,..." → Bitmap
@@ -295,13 +324,49 @@ object RemoteImage {
     }
 }
 
-// 사진 검색 결과 목록: 맨 위 한 줄은 '잘라낸 사진 + 안내', 그 아래는 가게 카드
-// (가게 카드는 글자 검색 결과와 같은 item_search_result 모양을 그대로 씀)
+// 키워드 글자 "#리본  #귀여운"
+// hit 이 null 이면 전부 파란 굵은 글씨(찍은 케이크 키워드),
+// 아니면 hit 에 든 것(찍은 케이크와 겹치는 키워드)만 파란 굵은 글씨, 나머지는 회색.
+object KeywordText {
+    private val ON = Color.parseColor("#2F6BFF")      // 글자 검색 카드의 태그 색과 같음
+    private val OFF = Color.parseColor("#AAAAAA")
+    private val LABEL = Color.parseColor("#888888")
+    private const val JOIN = "⁠"                   // 키워드 글자 중간에서 줄이 안 바뀌게 (눈에 안 보이는 문자)
+
+    fun build(keywords: List<String>, hit: Set<String>?): CharSequence {
+        val sb = SpannableStringBuilder()
+        for (k in keywords) {
+            if (sb.isNotEmpty()) sb.append("  ")
+            val start = sb.length
+            sb.append("#").append(k.toList().joinToString(JOIN, prefix = JOIN))
+            val on = hit == null || hit.contains(k)
+            sb.setSpan(ForegroundColorSpan(if (on) ON else OFF), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (on) sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
+
+    // 회색 안내 글자 (키워드 앞의 '이 케이크 키워드' 같은 것)
+    fun gray(text: String): SpannableStringBuilder {
+        val sb = SpannableStringBuilder(text)
+        sb.setSpan(ForegroundColorSpan(LABEL), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sb
+    }
+}
+
+// 사진 검색 결과 목록: 맨 위 한 줄은 '잘라낸 사진 + 안내 + 찍은 케이크 키워드', 그 아래는 가게 카드
+// (가게 카드는 글자 검색 결과와 같은 item_search_result 모양을 그대로 씀. 태그 줄에 대표 사진 키워드)
 class PhotoSearchAdapter(
     private val onStoreClick: (PhotoMatch, CakeStore?) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    class Header(val crop: Bitmap?, val title: String, val sub: String)
+    class Header(
+        val crop: Bitmap?,
+        val title: String,
+        val sub: String,
+        val keywords: List<String> = emptyList(),   // 찍은 케이크 키워드
+        val keywordsOn: Boolean = false             // 서버 키워드가 꺼져 있으면 키워드 줄을 아예 안 보여줌
+    )
     class Row(val match: PhotoMatch, val store: CakeStore?, val dim: Boolean)
 
     private var header: Header? = null
@@ -323,7 +388,8 @@ class PhotoSearchAdapter(
         root: View,
         val image: ImageView,
         val title: TextView,
-        val sub: TextView
+        val sub: TextView,
+        val keywords: TextView
     ) : RecyclerView.ViewHolder(root)
 
     class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -357,7 +423,7 @@ class PhotoSearchAdapter(
             )
         }
         val image = ImageView(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(px(72), px(72)).apply { marginEnd = px(12) }
+            layoutParams = LinearLayout.LayoutParams(px(88), px(88)).apply { marginEnd = px(12) }
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundResource(R.drawable.bg_store_photo)
         }
@@ -375,11 +441,18 @@ class PhotoSearchAdapter(
             setTextColor(Color.parseColor("#888888"))
             setPadding(0, px(4), 0, 0)
         }
+        val keywords = TextView(ctx).apply {
+            textSize = 14f
+            setTextColor(Color.parseColor("#2F6BFF"))
+            setPadding(0, px(6), 0, 0)
+            setLineSpacing(px(2).toFloat(), 1f)
+        }
         texts.addView(title)
         texts.addView(sub)
+        texts.addView(keywords)
         root.addView(image)
         root.addView(texts)
-        return HeaderHolder(root, image, title, sub)
+        return HeaderHolder(root, image, title, sub, keywords)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -389,6 +462,18 @@ class PhotoSearchAdapter(
             holder.image.visibility = if (h.crop == null) View.GONE else View.VISIBLE
             holder.title.text = h.title
             holder.sub.text = h.sub
+            when {
+                !h.keywordsOn -> holder.keywords.visibility = View.GONE
+                h.keywords.isEmpty() -> {
+                    holder.keywords.visibility = View.VISIBLE
+                    holder.keywords.text = KeywordText.gray("이 케이크 키워드 · 붙일 만한 키워드가 없어요")
+                }
+                else -> {
+                    holder.keywords.visibility = View.VISIBLE
+                    holder.keywords.text = KeywordText.gray("이 케이크 키워드\n")
+                        .append(KeywordText.build(h.keywords, null))
+                }
+            }
             return
         }
         val r = holder as RowHolder
@@ -401,8 +486,12 @@ class PhotoSearchAdapter(
         r.tvDescription.text = desc
         r.tvDescription.visibility = if (desc.isBlank()) View.GONE else View.VISIBLE
         r.tvTags.visibility = View.VISIBLE
-        r.tvTags.text = String.format(Locale.US, "사진 유사도 %.2f", m.score) +
-                (if (m.similarCount > 1) " · 비슷한 사진 ${m.similarCount}장" else "")
+        val info = String.format(Locale.US, "사진 유사도 %.2f", m.score) +
+                (if (m.similarCount > 1) " · 비슷한 사진 ${m.similarCount}장" else "") +
+                (if (m.matchedKeywords.isNotEmpty()) " · 겹치는 키워드 ${m.matchedKeywords.size}개" else "")
+        // 둘째 줄: 대표 사진 키워드 (찍은 케이크와 겹치는 것은 파란 굵은 글씨)
+        r.tvTags.text = if (m.keywords.isEmpty()) info
+        else SpannableStringBuilder(info).append("\n").append(KeywordText.build(m.keywords, m.matchedKeywords.toSet()))
         r.tvAddress.text = s?.address ?: "앱 가게 목록에 없는 가게 (${m.storeId})"
         r.ivPhoto.visibility = View.VISIBLE
         RemoteImage.load(r.ivPhoto, m.photoUrl)
@@ -513,7 +602,9 @@ class PhotoSearchController(
                 else "사진에서 케이크를 못 찾았어요. 케이크가 잘 보이게 다시 찍어보세요"
             }
         }
-        adapter.submit(PhotoSearchAdapter.Header(res.cropImage, title, sub), rows)
+        adapter.submit(
+            PhotoSearchAdapter.Header(res.cropImage, title, sub, res.queryKeywords, res.keywordsOn), rows
+        )
         messageView.visibility = View.GONE
         recyclerView.scrollToPosition(0)
     }
