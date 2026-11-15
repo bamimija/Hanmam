@@ -18,6 +18,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
@@ -283,6 +284,12 @@ class SearchActivity : AppCompatActivity() {
     // 사진 검색 (카메라 버튼 → 앨범 → PC 검색 서버). 자세한 건 PhotoSearch.kt
     private lateinit var photoSearch: PhotoSearchController
 
+    // 키워드 필터 (여러 키워드 골라서 거르기). 자세한 건 KeywordFilter.kt
+    private val keywordFilter = KeywordFilter()
+    private lateinit var chipRow: LinearLayout                 // 최근검색 칩이 있는 줄
+    private lateinit var chipFilter: TextView                  // [필터] 버튼
+    private val selectedFilterChips = mutableListOf<View>()    // [필터] 옆 "도시락 ✕" 칩들
+
     // 앨범에서 사진 고르기
     private val pickImage =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -338,6 +345,13 @@ class SearchActivity : AppCompatActivity() {
             suppressTextWatcher = false
             showScreen(Screen.HISTORY)
         }
+
+        // 필터 칩: 최근검색 옆에 붙인다. 누르면 분류별 키워드를 여러 개 고르는 필터 화면
+        chipRow = findViewById<TextView>(R.id.chipRecent).parent as LinearLayout
+        chipFilter = FilterChips.newButton(this)
+        chipFilter.setOnClickListener { openFilterSheet() }
+        chipRow.addView(chipFilter)
+        updateFilterChips()
 
         // 1. 뒤로가기 버튼
         btnBack.setOnClickListener { finish() }
@@ -472,6 +486,9 @@ class SearchActivity : AppCompatActivity() {
         showScreen(Screen.SUGGESTIONS)
 
         // 키워드도 장소도 하나도 없으면 안내 문구를 보여준다.
+        // (띄어쓰기로 여러 단어를 쳤으면 검색을 누르면 단어가 다 들어간 가게를 찾는다고 알려준다)
+        tvNoResult.text =
+            if (query.contains(" ")) "검색을 누르면 단어가 모두 들어간 가게를 찾아요" else "검색 결과가 없어요"
         tvNoResult.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -579,13 +596,68 @@ class SearchActivity : AppCompatActivity() {
         tvSortDistance.setTypeface(null, if (sortByDistance) Typeface.BOLD else Typeface.NORMAL)
     }
 
-    // 검색어에 맞는 가게 카드 목록을 정렬해서 화면에 그린다.
+    // 글자 검색 조건: 띄어쓰기를 빼고 통째로 맞거나("당일예약" → "당일 예약 가능"),
+    // 띄어쓰기로 나눈 단어가 전부 들어 있으면("도시락 귀여운") 맞는 가게로 본다. 글자가 없으면 전부 맞음.
+    private fun matchesQuery(store: CakeStore, query: String): Boolean {
+        if (store.matchesKeyword(query)) return true
+        val words = query.split(" ").filter { it.isNotBlank() }
+        return words.size > 1 && words.all { store.matchesKeyword(it) }
+    }
+
+    // [필터] 를 눌렀을 때: 아래에서 필터 화면을 올린다 (검색창 글자가 있으면 그 결과 안에서 센다)
+    private fun openFilterSheet() {
+        val query = etSearch.text.toString().trim()
+        KeywordFilterSheet(
+            activity = this,
+            filter = keywordFilter,
+            stores = StoreRepository.stores,
+            baseMatch = { store -> matchesQuery(store, query) },
+            onApply = { onFilterChanged() }
+        ).show()
+    }
+
+    // 필터를 적용했거나 "도시락 ✕" 칩을 눌렀을 때: 검색창 글자 + 필터로 결과를 다시 그린다
+    private fun onFilterChanged() {
+        updateFilterChips()
+
+        val query = etSearch.text.toString().trim()
+        if (keywordFilter.isEmpty() && query.isEmpty()) {
+            showScreen(Screen.HISTORY)
+            return
+        }
+
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(etSearch.windowToken, 0)
+        etSearch.clearFocus()
+
+        searchedKeyword = query
+        renderResults(query)
+    }
+
+    // [필터] 버튼 글자/색과 그 옆 "도시락 ✕" 칩들을 지금 고른 키워드에 맞게 다시 그린다
+    private fun updateFilterChips() {
+        FilterChips.styleButton(chipFilter, keywordFilter.size)
+
+        for (view in selectedFilterChips) chipRow.removeView(view)
+        selectedFilterChips.clear()
+
+        for ((key, value) in keywordFilter.selectedPairs()) {
+            val chip = FilterChips.selected(this, value) {
+                keywordFilter.remove(key, value)
+                onFilterChanged()
+            }
+            chipRow.addView(chip)
+            selectedFilterChips.add(chip)
+        }
+    }
+
+    // 검색어 + 키워드 필터에 맞는 가게 카드 목록을 정렬해서 화면에 그린다.
     private fun renderResults(query: String) {
         val q = query.plain()
 
         // 가게 이름, 주소, 설명뿐 아니라 캐릭터/컨셉/데코/모양/스타일/맛 등
-        // 모든 태그를 통틀어 검색어가 포함된 가게를 찾는다.
-        val matched = StoreRepository.stores.filter { it.matchesKeyword(query) }
+        // 모든 태그를 통틀어 검색어가 포함된 가게를 찾고, 고른 키워드 필터로 한 번 더 거른다.
+        val matched = StoreRepository.stores.filter { matchesQuery(it, query) && keywordFilter.matches(it) }
 
         // 내 위치에서 각 가게까지의 거리 (내 위치를 모르면 비어 있다)
         val distances = HashMap<String, Float>()
@@ -610,6 +682,7 @@ class SearchActivity : AppCompatActivity() {
 
         resultAdapter.updateItems(sorted, distances)
         showScreen(Screen.RESULTS)
+        tvNoResult.text = if (keywordFilter.isEmpty()) "검색 결과가 없어요" else "조건에 맞는 가게가 없어요"
         tvNoResult.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
     }
 
