@@ -28,6 +28,10 @@ data class CakeStore(
     companion object {
         // 특이사항 중에서 키워드로 보여줄 것들. 나중에 "주차 가능" 같은 걸 넣고 싶으면 여기에 추가한다.
         val PARTICULAR_KEYWORDS = listOf("당일 예약")
+
+        // 가게 데이터에 빈칸 대신 "-" 가 들어간 칸이 있어서, 글자·숫자가 하나도 없는 값은 태그로 안 쓴다.
+        // (필터 목록, 자동완성, 결과 카드의 "#-" 가 이걸로 빠진다)
+        fun isRealTag(tag: String): Boolean = tag.any { it.isLetterOrDigit() }
     }
 
     // 특이사항 문장 안에 정해둔 키워드가 들어 있으면 그 키워드만 돌려준다.
@@ -44,13 +48,13 @@ data class CakeStore(
         return (listOf(
             anniversaries, cakeTypes, characters, concepts,
             decorations, objects, seasons, shapes, styles, targets, tastes
-        ).flatten() + particularKeywords()).filter { it.isNotBlank() }
+        ).flatten() + particularKeywords()).filter { isRealTag(it) }
     }
 
     // 검색 결과 카드에 보여줄 대표 태그 (최대 4개)
     fun displayTags(): List<String> {
         return (cakeTypes + concepts + characters + styles + shapes)
-            .filter { it.isNotBlank() }
+            .filter { isRealTag(it) }
             .distinct()
             .take(4)
     }
