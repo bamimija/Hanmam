@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 작은 원형 버튼(인스타, 상세 화살표) 배경: 연한 분홍 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FDE9ED" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 분홍색 꽉 찬 버튼 (리뷰 작성) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#EC6F86" />
+    <corners android:radius="26dp" />
+</shape>

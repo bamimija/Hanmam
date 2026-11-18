@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "당일 예약" 같은 작은 배지: 분홍 꽉 찬 모양 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#EC6F86" />
+    <corners android:radius="4dp" />
+</shape>

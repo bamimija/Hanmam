@@ -32,6 +32,10 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.example.hanmamtest.R
 import android.util.Log
+import android.graphics.Color
+import android.view.ViewGroup
+import android.widget.ImageView
+import java.util.Locale
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -387,37 +391,163 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    // 인스타 있는 버전 (마커 클릭용)
+    // 마커를 눌렀을 때 아래에서 올라오는 가게 카드 (사진 + 이름/별점/거리 + #태그 + 북마크/인스타/상세 버튼)
+    // 호출하는 쪽은 예전과 똑같이 이름/주소/설명/인스타 주소만 넘기면 되고,
+    // 사진·태그·거리 같은 나머지는 같은 이름의 가게(stores)에서 찾아서 채운다.
     private fun showBottomSheet(title: String, address: String, desc: String, instagramUrl: String) {
         val dialog = BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.bottom_sheet_store, null)
+        val view = layoutInflater.inflate(R.layout.bottom_sheet_store_card, null)
+
+        val store = stores.find { it.name == title }
 
         val txtTitle = view.findViewById<TextView>(R.id.txtTitle)
-
         txtTitle.text = title
 
-        txtTitle.setOnClickListener {
+        view.findViewById<TextView>(R.id.txtAddress).text = address
 
-            val intent = Intent(
-                this,
-                StoreDetailActivity::class.java
-            )
+        val txtDesc = view.findViewById<TextView>(R.id.txtDesc)
+        txtDesc.text = desc
+        txtDesc.visibility = if (desc.isBlank()) View.GONE else View.VISIBLE
 
+        // 상세 화면으로 이동 (이름 / 사진 / ">" 버튼 어디를 눌러도 같은 동작)
+        val openDetail = {
+            val intent = Intent(this, StoreDetailActivity::class.java)
             intent.putExtra("storeName", title)
-
             startActivity(intent)
         }
+        txtTitle.setOnClickListener { openDetail() }
+        view.findViewById<View>(R.id.layoutSheetPhoto).setOnClickListener { openDetail() }
+        view.findViewById<ImageView>(R.id.btnSheetDetail).setOnClickListener { openDetail() }
 
-        view.findViewById<TextView>(R.id.txtAddress).text = address
-        view.findViewById<TextView>(R.id.txtDesc).text = desc
+        // 인스타 바로가기: 주소가 없으면 숨긴다.
+        val btnInstagram = view.findViewById<ImageView>(R.id.btnInstagram)
+        if (instagramUrl.isBlank()) {
+            btnInstagram.visibility = View.GONE
+        } else {
+            btnInstagram.setOnClickListener {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))
+                startActivity(intent)
+            }
+        }
 
-        view.findViewById<Button>(R.id.btnInstagram).setOnClickListener {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))
-            startActivity(intent)
+        // 가게 사진 (imageUrl이 있을 때만. 없으면 임시 아이콘이 그대로 보인다)
+        if (store != null && store.imageUrl.isNotBlank()) {
+            val ivPhoto = view.findViewById<ImageView>(R.id.ivSheetPhoto)
+            ivPhoto.visibility = View.VISIBLE
+            RemoteImage.load(ivPhoto, store.imageUrl)
+        }
+
+        // "당일 예약" 배지
+        if (store != null && store.particularKeywords().isNotEmpty()) {
+            view.findViewById<TextView>(R.id.txtSheetBadge).visibility = View.VISIBLE
+        }
+
+        // #태그 칩 ("레터링(문구만)" 처럼 괄호가 붙은 태그는 괄호 앞부분만, 최대 6개)
+        if (store != null) {
+            val tags = store.allTags()
+                .map { it.substringBefore("(").substringBefore("（").trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(6)
+
+            val layoutTags = view.findViewById<LinearLayout>(R.id.layoutSheetTags)
+            for (tag in tags) {
+                layoutTags.addView(makeSheetTagChip("#$tag"))
+            }
+            view.findViewById<View>(R.id.scrollSheetTags).visibility =
+                if (tags.isEmpty()) View.GONE else View.VISIBLE
+        }
+
+        // 내 위치에서의 거리 (내 위치를 못 잡았으면 숨김)
+        val txtDistance = view.findViewById<TextView>(R.id.txtSheetDistance)
+        if (store != null && ::naverMap.isInitialized && naverMap.locationOverlay.isVisible) {
+            val user = naverMap.locationOverlay.position
+            val results = FloatArray(1)
+            Location.distanceBetween(
+                user.latitude, user.longitude,
+                store.latitude, store.longitude,
+                results
+            )
+            val meter = results[0]
+            txtDistance.text =
+                if (meter < 1000f) " · ${meter.toInt()}m"
+                else String.format(Locale.US, " · %.1fkm", meter / 1000f)
+            txtDistance.visibility = View.VISIBLE
+        }
+
+        // 평균 별점 (리뷰는 Firestore에서 불러온다)
+        val txtRating = view.findViewById<TextView>(R.id.txtSheetRating)
+        ReviewRepository.loadReviews(
+            storeName = title,
+            onComplete = { reviews ->
+                if (reviews.isEmpty()) {
+                    txtRating.setTextColor(Color.parseColor("#AAAAAA"))
+                    txtRating.text = "아직 리뷰가 없어요"
+                } else {
+                    val average = reviews.map { it.rating }.average()
+                    txtRating.setTextColor(Color.parseColor("#F5A623"))
+                    txtRating.text =
+                        String.format(Locale.US, "★ %.1f (%d)", average, reviews.size)
+                }
+            },
+            onError = { }
+        )
+
+        // 북마크: 누를 때마다 저장 / 해제 (상세 화면과 같은 저장소를 쓴다)
+        val btnBookmark = view.findViewById<ImageView>(R.id.btnSheetBookmark)
+        val bookmarkPrefs = getSharedPreferences("bookmark", Context.MODE_PRIVATE)
+        var bookmarked =
+            bookmarkPrefs.getStringSet("stores", emptySet())?.contains(title) == true
+
+        fun updateBookmarkIcon() {
+            btnBookmark.setImageResource(
+                if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark_outline
+            )
+        }
+        updateBookmarkIcon()
+
+        btnBookmark.setOnClickListener {
+            val saved = bookmarkPrefs.getStringSet("stores", mutableSetOf())
+                ?.toMutableSet() ?: mutableSetOf()
+
+            if (bookmarked) saved.remove(title) else saved.add(title)
+
+            bookmarkPrefs.edit().putStringSet("stores", saved).apply()
+
+            bookmarked = !bookmarked
+            updateBookmarkIcon()
+
+            Toast.makeText(
+                this,
+                if (bookmarked) "북마크 저장 완료" else "북마크 해제",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         dialog.setContentView(view)
+
+        // 시트 기본 배경을 투명하게 해서, 레이아웃의 둥근 흰 카드가 그대로 보이게 한다.
+        (view.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
+
         dialog.show()
+    }
+
+    // #태그 칩 하나 만들기 (연한 분홍 배경 + 분홍 글씨)
+    private fun makeSheetTagChip(label: String): TextView {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        return TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTextColor(Color.parseColor("#E8566F"))
+            setBackgroundResource(R.drawable.bg_tag_chip)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(6) }
+        }
     }
 
     //리스트뷰 사용 코드
