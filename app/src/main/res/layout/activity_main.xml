@@ -1,59 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 메인(지도) 화면: 지도는 화면 전체, 그 위에 검색창 + 리스트 뷰 버튼, 맨 아래에 하단 메뉴 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layoutMainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- 네이버 지도 프래그먼트 컨테이너 -->
+    <!-- 네이버 지도 프래그먼트 컨테이너 (원래와 같음) -->
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/map_fragment"
         android:name="com.naver.maps.map.MapFragment"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" >
+        android:layout_height="match_parent" />
 
-        <!-- 검색창 추가 -->
-        <AutoCompleteTextView
-            android:id="@+id/searchBar"
+    <!-- 지도 위에 떠 있는 부분: 검색창 + 리스트 뷰 버튼
+         (위쪽 여백은 코드에서 상태바 높이만큼 더해준다) -->
+    <LinearLayout
+        android:id="@+id/layoutTopOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp">
+
+        <!-- 검색창 카드 -->
+        <LinearLayout
+            android:id="@+id/layoutSearchCard"
             android:layout_width="match_parent"
-            android:layout_height="55dp"
-            android:hint="케이크 가게 검색"
-            android:background="@drawable/search_background"
-            android:padding="12dp"
-            android:layout_margin="15dp"
-            android:layout_marginTop="80dp"
-            android:layout_alignParentTop="true"
-            android:elevation="20dp"
-            android:singleLine="true"/>
+            android:layout_height="56dp"
+            android:background="@drawable/bg_search_card"
+            android:elevation="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
 
-        <Button
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_search_dark" />
+
+            <AutoCompleteTextView
+                android:id="@+id/searchBar"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="12dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:dropDownAnchor="@id/layoutSearchCard"
+                android:dropDownWidth="match_parent"
+                android:hint="주변 케이크 맛집을 찾아보세요"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textColor="#111111"
+                android:textColorHint="#555555"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <!-- 필터 아이콘: 누르면 검색 화면이 열리면서 키워드 필터가 바로 뜬다 -->
+            <ImageView
+                android:id="@+id/btnMainFilter"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="9dp"
+                android:src="@drawable/ic_filter_tune" />
+        </LinearLayout>
+
+        <!-- 리스트 뷰 버튼 (내 주변 가게 목록) -->
+        <TextView
             android:id="@+id/btnNearby"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_circle_card"
+            android:clickable="true"
+            android:drawablePadding="2dp"
+            android:drawableTop="@drawable/ic_list_view"
+            android:elevation="6dp"
+            android:focusable="true"
+            android:gravity="center"
             android:text="리스트 뷰"
-            android:layout_alignParentRight="true"
-            android:layout_above="@id/bottomNavigation"
-            android:layout_centerHorizontal="true"
-            android:layout_marginBottom="8dp"/>
+            android:textColor="#777777"
+            android:textSize="10sp" />
+    </LinearLayout>
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottomNavigation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:background="@android:color/white"
-            app:menu="@menu/bottom_nav_menu"/>
+    <!-- 하단 메뉴: 원래 쓰던 메뉴(bottom_nav_menu)를 그대로 쓴다. 색은 MainActivity 에서 분홍/회색으로 입힌다 -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@android:color/white"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 
-
-
-    </RelativeLayout>
-
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

@@ -26,6 +26,7 @@ import android.view.View
 import com.naver.maps.map.CameraUpdate
 import android.widget.EditText
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
 import android.content.Context
@@ -33,9 +34,33 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.example.hanmamtest.R
 import android.util.Log
 import android.graphics.Color
+import android.content.res.ColorStateList
 import android.view.ViewGroup
 import android.widget.ImageView
 import java.util.Locale
+
+
+// 지도 화면 위쪽 검색창의 자동완성 한 줄
+// - 키워드: 누르면 검색 화면이 열리면서 그 키워드의 검색 결과가 나온다.
+// - 가게 이름: 누르면 지도에서 그 가게로 바로 이동한다.
+data class SearchBarItem(val text: String, val isKeyword: Boolean) {
+    // ArrayAdapter가 글자를 걸러낼 때 toString()을 쓰므로 순수한 글자만 돌려준다.
+    override fun toString(): String = text
+}
+
+class SearchBarAdapter(context: Context, items: List<SearchBarItem>) :
+    ArrayAdapter<SearchBarItem>(context, android.R.layout.simple_dropdown_item_1line, items) {
+
+    // 키워드는 돋보기, 가게 이름은 핀 모양을 앞에 붙여서 구분해서 보여준다.
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val view = super.getView(position, convertView, parent) as TextView
+        val item = getItem(position)
+        if (item != null) {
+            view.text = (if (item.isKeyword) "🔍  " else "📍  ") + item.text
+        }
+        return view
+    }
+}
 
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -171,14 +196,45 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         setContentView(R.layout.activity_main)
 
+        // 지도 위에 떠 있는 검색창/리스트 뷰 버튼이 상태바(시계, 배터리 줄)에 가리지 않게
+        // 위쪽 여백을 상태바 높이만큼 더해준다.
+        val topOverlay = findViewById<View>(R.id.layoutTopOverlay)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.layoutMainRoot)) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            topOverlay.setPadding(dp(16), bars.top + dp(12), dp(16), 0)
+            insets
+        }
+
         val storeName =
             intent.getStringExtra("storeName")
 
         //검색바
         searchBar = findViewById(R.id.searchBar)
 
+        // 키보드의 검색(엔터)을 누르면, 입력한 글자로 검색 결과 화면을 연다.
+        searchBar.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                actionId == EditorInfo.IME_ACTION_GO
+            ) {
+                openSearchResult(searchBar.text.toString())
+                true
+            } else {
+                false
+            }
+        }
+
         //하단 바
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+
+        // 하단 메뉴 색: 선택된 메뉴는 분홍, 나머지는 회색. (선택 표시 알약 모양은 끈다)
+        val navColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(Color.parseColor("#EC6F86"), Color.parseColor("#9A9A9A"))
+        )
+        bottomNav.itemIconTintList = navColors
+        bottomNav.itemTextColor = navColors
+        bottomNav.isItemActiveIndicatorEnabled = false
 
         bottomNav.setOnItemSelectedListener {
 
@@ -200,7 +256,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     }
 
                     searchLauncher.launch(intent)
-                    true
+                    false
                 }
 
                 R.id.nav_favorite -> {
@@ -212,14 +268,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                         )
                     )
 
-                    true
+                    false
                 }
 
                 R.id.nav_profile -> {
                     startActivity(
                         Intent(this, MyPageActivity::class.java)
                     )
-                    true
+                    false
                 }
 
                 else -> false
@@ -227,7 +283,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
-        val btnNearby = findViewById<Button>(R.id.btnNearby)
+        val btnNearby = findViewById<View>(R.id.btnNearby)
 
         btnNearby.setOnClickListener {
 
@@ -254,6 +310,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
 
+
+        // 검색창 오른쪽 필터 아이콘: 검색 화면을 열고 키워드 필터를 바로 띄운다.
+        findViewById<View>(R.id.btnMainFilter).setOnClickListener {
+            openFilterScreen()
+        }
 
         // 1. 위치 소스 초기화
         locationSource = FusedLocationSource(this, LOCATION_PERMISSION_REQUEST_CODE)
@@ -296,43 +357,96 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun setupSearchBar() {
-        val storeNames = stores.map { it.name }
+        // 키워드: 가게 태그(캐릭터, 컨셉 등)에서 괄호 설명을 뗀 단어들 ("당일 예약" 포함)
+        val keywords = stores
+            .flatMap { it.allTags() }
+            .map { it.substringBefore("(").substringBefore("（").trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
 
-        val adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_dropdown_item_1line,
-            storeNames
-        )
+        // 키워드를 먼저, 그 아래에 가게 이름을 보여준다.
+        val items = keywords.map { SearchBarItem(it, true) } +
+                stores.map { SearchBarItem(it.name, false) }
 
-        searchBar.setAdapter(adapter)
+        searchBar.setAdapter(SearchBarAdapter(this, items))
 
         searchBar.setOnItemClickListener { parent, _, position, _ ->
 
-            // position은 "걸러진 목록" 기준 순서라서 storeNames[position]으로 찾으면
-            // 엉뚱한 가게가 나온다. 눌린 항목의 이름을 어댑터에서 직접 가져온다.
-            val selectedName = parent.getItemAtPosition(position) as String
+            // position은 "걸러진 목록" 기준 순서라서 전체 목록에서 찾으면 엉뚱한 항목이 나온다.
+            // 눌린 항목을 어댑터에서 직접 가져온다.
+            val item = parent.getItemAtPosition(position) as SearchBarItem
 
-            val store = stores.find { it.name == selectedName }
+            if (item.isKeyword) {
+                // 키워드: 검색 화면을 열어서 그 키워드의 검색 결과를 보여준다.
+                openSearchResult(item.text)
+            } else {
+                // 가게 이름: 지도에서 그 가게로 이동하고 정보창을 띄운다.
+                val store = stores.find { it.name == item.text }
 
-            store?.let {
+                if (store != null && ::naverMap.isInitialized) {
 
-                naverMap.moveCamera(
-                    CameraUpdate.scrollTo(
-                        LatLng(
-                            it.latitude,
-                            it.longitude
+                    naverMap.moveCamera(
+                        CameraUpdate.scrollTo(
+                            LatLng(
+                                store.latitude,
+                                store.longitude
+                            )
                         )
                     )
-                )
 
-                showBottomSheet(
-                    it.name,
-                    it.address,
-                    it.description,
-                    it.instagramUrl
-                )
+                    showBottomSheet(
+                        store.name,
+                        store.address,
+                        store.description,
+                        store.instagramUrl
+                    )
+                }
             }
         }
+    }
+
+    // 검색 화면을 열고, 키워드 필터 화면을 바로 띄운다.
+    private fun openFilterScreen() {
+        val intent = Intent(this, SearchActivity::class.java)
+        intent.putExtra("openFilter", true)
+
+        if (::naverMap.isInitialized && naverMap.locationOverlay.isVisible) {
+            val userLocation = naverMap.locationOverlay.position
+            intent.putExtra("userLat", userLocation.latitude)
+            intent.putExtra("userLng", userLocation.longitude)
+        }
+
+        searchLauncher.launch(intent)
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    // 검색 화면을 열어서 keyword 의 검색 결과를 바로 보여준다.
+    // (검색 화면에서 가게를 고르면 searchLauncher 가 받아서 지도로 이동한다)
+    private fun openSearchResult(keyword: String) {
+        val text = keyword.trim()
+        if (text.isEmpty()) return
+
+        // 검색창에는 고른 키워드를 남겨두고(목록은 다시 안 뜨게), 키보드를 내린다.
+        searchBar.setText(text, false)
+        searchBar.dismissDropDown()
+        searchBar.clearFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(searchBar.windowToken, 0)
+
+        val intent = Intent(this, SearchActivity::class.java)
+        intent.putExtra("initialKeyword", text)
+
+        // 검색 화면의 "내 거리순" 정렬에 쓰도록 내 위치도 같이 넘겨준다.
+        if (::naverMap.isInitialized && naverMap.locationOverlay.isVisible) {
+            val userLocation = naverMap.locationOverlay.position
+            intent.putExtra("userLat", userLocation.latitude)
+            intent.putExtra("userLng", userLocation.longitude)
+        }
+
+        searchLauncher.launch(intent)
     }
 
     // 3. 권한 요청 결과 처리 (FusedLocationSource에 권한 결과 전달)
