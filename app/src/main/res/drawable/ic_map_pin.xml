@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 지도에 찍히는 가게 핀: 분홍빛 빨강 물방울 + 흰 점 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="40dp"
+    android:viewportWidth="32"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#E8505F"
+        android:pathData="M16,0C7.16,0 0,7.16 0,16c0,12 16,24 16,24s16,-12 16,-24C32,7.16 24.84,0 16,0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,10.5m-5,0a5,5 0 1 0 10,0a5,5 0 1 0 -10,0" />
+</vector>

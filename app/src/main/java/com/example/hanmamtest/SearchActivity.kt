@@ -268,6 +268,13 @@ class SearchActivity : AppCompatActivity() {
     // 정렬 방식: false = 검색순, true = 내 거리순
     private var sortByDistance = false
 
+    // 지도 화면의 검색창에서 키워드를 눌러 들어왔을 때, 바로 검색할 키워드
+    private var initialKeyword: String? = null
+    private var initialSearchDone = false
+
+    // 지도 화면의 필터 아이콘으로 들어왔을 때, 필터 화면을 바로 열지 여부
+    private var openFilterOnStart = false
+
     private lateinit var searchAdapter: RecentSearchAdapter
     private val historyList = mutableListOf<SearchHistoryItem>()
 
@@ -306,6 +313,10 @@ class SearchActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.layout_search_bar)
+
+        // 지도 화면에서 키워드를 눌러서 들어왔으면 그 키워드로 바로 검색한다.
+        initialKeyword = intent.getStringExtra("initialKeyword")
+        openFilterOnStart = intent.getBooleanExtra("openFilter", false)
 
         val btnBack = findViewById<ImageView>(R.id.btnBack)
         etSearch = findViewById(R.id.etSearch)
@@ -372,10 +383,12 @@ class SearchActivity : AppCompatActivity() {
             true
         }
 
-        // 2. 키보드 자동으로 올리기
-        etSearch.requestFocus()
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT)
+        // 2. 키보드 자동으로 올리기 (키워드로 바로 검색하는 경우에는 올리지 않는다)
+        if (initialKeyword == null && !openFilterOnStart) {
+            etSearch.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(etSearch, InputMethodManager.SHOW_IMPLICIT)
+        }
 
         // 3. 최근 검색어 리사이클러뷰 설정
         //    최근 검색어를 누르면 그 검색어로 바로 검색한다.
@@ -419,7 +432,16 @@ class SearchActivity : AppCompatActivity() {
         //    데이터가 늦게 도착한 경우를 대비해 현재 화면 상태에 맞게 다시 그려준다.
         StoreRepository.loadStores(
             onComplete = {
-                when (screen) {
+                val keywordToSearch = initialKeyword
+                if (openFilterOnStart) {
+                    // 지도 화면의 필터 아이콘으로 들어왔으면 필터 화면을 바로 연다. (데이터가 준비된 뒤에)
+                    openFilterOnStart = false
+                    openFilterSheet()
+                } else if (!initialSearchDone && keywordToSearch != null) {
+                    // 지도 화면에서 넘어온 키워드를 한 번만 바로 검색한다.
+                    initialSearchDone = true
+                    performSearch(keywordToSearch)
+                } else when (screen) {
                     Screen.SUGGESTIONS -> showSuggestions(etSearch.text.toString())
                     Screen.RESULTS -> renderResults(searchedKeyword)
                     Screen.PHOTO -> photoSearch.refresh()   // 사진 검색 결과의 가게 이름을 다시 맞춤
