@@ -2,7 +2,7 @@
 <!-- 검색 화면 (피그마 기준)
      맨 위 제목 / 검색창(돋보기 + 글자 + 지우기·카메라) / 아래 내용 / 하단 메뉴
      아래 내용은 화면 상태에 따라 하나만 보인다 (SearchActivity.showScreen)
-       처음   : 케이크 사진으로 찾기 카드 + 최근 검색어 + 인기 검색 키워드
+       처음   : 케이크 사진으로 찾기 카드 + 최근 검색어 + 인기 검색 키워드(누르면 그 키워드로 바로 결과) + [키워드 고르기]
        입력 중 : 자동완성 (키워드 / 가게)
        결과   : 필터·연관 검색어 칩 + 'OO' 검색 결과 N개 + 정렬 + 가게 카드
                 (사진 검색 결과도 같은 목록에 어댑터만 바꿔서 보여준다) -->
@@ -202,7 +202,7 @@
                     android:textSize="13sp"
                     android:visibility="gone" />
 
-                <!-- 인기 검색 키워드 (가게 정보를 받은 뒤에 채운다) -->
+                <!-- 인기 검색 키워드 (가게 정보를 받은 뒤에 채운다). 칩을 누르면 글자 없이 그 키워드만 고른 결과 -->
                 <LinearLayout
                     android:id="@+id/layoutPopular"
                     android:layout_width="match_parent"
@@ -216,14 +216,36 @@
                         android:layout_marginTop="26dp"
                         android:background="#E8DCDF" />
 
+                    <!-- 제목 + [키워드 고르기] (누르면 분류별 키워드 필터 화면. 버튼은 코드에서 넣는다) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="22dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="인기 검색 키워드"
+                            android:textColor="#1A1A1A"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <FrameLayout
+                            android:id="@+id/layoutKeywordPicker"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="26dp"
-                        android:text="인기 검색 키워드"
-                        android:textColor="#1A1A1A"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="4dp"
+                        android:text="키워드만 눌러도 그 키워드가 있는 가게를 바로 보여드려요"
+                        android:textColor="#9A9A9A"
+                        android:textSize="12sp" />
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/chipsPopular"

@@ -209,12 +209,12 @@ object SearchChips {
             setOnClickListener { onClick() }
         }
 
-    // [필터] : 고른 게 있으면 분홍 바탕 + 개수 ("필터 2")
-    fun filter(context: Context, count: Int, onClick: () -> Unit): View {
+    // [필터] : 고른 게 있으면 분홍 바탕 + 개수 ("필터 2"). 검색 첫 화면에서는 label = "키워드 고르기"
+    fun filter(context: Context, count: Int, label: String = "필터", onClick: () -> Unit): View {
         val on = count > 0
         val color = if (on) Color.WHITE else SearchColors.INK
         val view = chip(
-            context, if (on) "필터 $count" else "필터", color,
+            context, if (on) "$label $count" else label, color,
             if (on) SearchColors.PINK else Color.WHITE, if (on) null else SearchColors.LINE
         )
         context.getDrawable(R.drawable.ic_filter_tune)?.mutate()?.let { icon ->

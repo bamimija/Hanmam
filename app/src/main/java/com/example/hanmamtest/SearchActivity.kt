@@ -189,9 +189,11 @@ class SearchResultAdapter(
 }
 
 // 검색 화면 Activity (피그마 기준)
-//  · 처음 화면: 케이크 사진으로 찾기 카드 + 최근 검색어 칩 + 인기 검색 키워드 칩
+//  · 처음 화면: 케이크 사진으로 찾기 카드 + 최근 검색어 칩 + 인기 검색 키워드 칩 + [키워드 고르기]
+//              키워드 칩을 누르거나 [키워드 고르기]에서 고르면 글자 없이 키워드만으로 바로 결과
 //  · 입력 중  : 자동완성 (키워드 / 가게)
-//  · 결과     : [필터] · 고른 필터 · 연관 검색어 칩 + 'OO' 검색 결과 N개 + 추천순/거리순 + 가게 카드
+//  · 결과     : [필터] · 고른 키워드("도시락 ✕") · 연관 칩 + 결과 N개 + 추천순/거리순 + 가게 카드
+//              글자 검색 결과의 연관 칩은 그 단어로 다시 검색, 키워드만 고른 결과의 #칩은 키워드를 하나 더 골라 좁힌다
 //  · 사진 검색: 검색창 오른쪽 카메라 버튼이나 '케이크 사진으로 찾기' 카드 → 사진 선택 / 카메라로 촬영
 //              → 같은 결과 자리에 '올린 사진 + 이 사진과 비슷한 가게' + 같은 모양의 가게 카드 (PhotoSearch.kt)
 //  · 가게 카드를 누르면 상세 화면, 자동완성의 가게 줄을 누르면 지도로 돌아가서 그 가게를 보여준다.
@@ -250,6 +252,7 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var btnClearHistory: TextView
     private lateinit var layoutPopular: View
     private lateinit var chipsPopular: ViewGroup
+    private lateinit var layoutKeywordPicker: ViewGroup
     private lateinit var rvSuggestions: RecyclerView
     private lateinit var layoutResults: View
     private lateinit var scrollResultChips: View
@@ -307,6 +310,7 @@ class SearchActivity : AppCompatActivity() {
         btnClearHistory = findViewById(R.id.btnClearHistory)
         layoutPopular = findViewById(R.id.layoutPopular)
         chipsPopular = findViewById(R.id.chipsPopular)
+        layoutKeywordPicker = findViewById(R.id.layoutKeywordPicker)
         rvSuggestions = findViewById(R.id.rvSuggestions)
         layoutResults = findViewById(R.id.layoutResults)
         scrollResultChips = findViewById(R.id.scrollResultChips)
@@ -343,6 +347,9 @@ class SearchActivity : AppCompatActivity() {
             true
         }
         findViewById<View>(R.id.cardPhotoSearch).setOnClickListener { openPhotoSearch() }
+
+        // 처음 화면의 [키워드 고르기]: 분류별 키워드 필터 화면 → 고른 키워드만으로 결과 (글자 없이)
+        layoutKeywordPicker.addView(SearchChips.filter(this, 0, "키워드 고르기") { openFilterSheet() })
 
         // 최근 검색어 전체 삭제
         btnClearHistory.setOnClickListener {
@@ -429,13 +436,24 @@ class SearchActivity : AppCompatActivity() {
         }
 
         // 뒤로가기: 결과·입력 중이면 처음 화면으로, 처음 화면이면 지도로
+        // (키워드를 고른 결과에서 글자를 치다가 뒤로가면 키워드 결과로 돌아간다)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (screen == Screen.HOME || backToMap) {
-                    finish()
-                } else {
-                    goHome()
-                    hideKeyboard()
+                when {
+                    screen == Screen.HOME || backToMap -> finish()
+                    screen == Screen.SUGGESTIONS && !keywordFilter.isEmpty() -> {
+                        suppressTextWatcher = true
+                        etSearch.setText("")
+                        suppressTextWatcher = false
+                        updateBoxButtons()
+                        hideKeyboard()
+                        searchedKeyword = ""
+                        renderResults("", scrollTop = false)
+                    }
+                    else -> {
+                        goHome()
+                        hideKeyboard()
+                    }
                 }
             }
         })
@@ -545,8 +563,18 @@ class SearchActivity : AppCompatActivity() {
         showScreen(Screen.HOME)
     }
 
-    // 검색창 X: 비우고 바로 다시 입력할 수 있게 키보드를 올린다
+    // 검색창 X: 글자만 지운다. 고른 키워드가 있으면 키워드 결과로, 없으면 처음 화면에서 바로 다시 입력하게 키보드를 올린다
     private fun clearSearchBox() {
+        if (!keywordFilter.isEmpty()) {
+            suppressTextWatcher = true
+            etSearch.setText("")
+            suppressTextWatcher = false
+            updateBoxButtons()
+            hideKeyboard()
+            searchedKeyword = ""
+            renderResults("", scrollTop = true)
+            return
+        }
         goHome()
         etSearch.requestFocus()
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -632,12 +660,17 @@ class SearchActivity : AppCompatActivity() {
     // ── 글자 검색 ───────────────────────────────────────────────
 
     // 입력 중: 입력한 글자와 맞는 가게 이름/키워드를 자동완성으로 보여준다.
-    // 검색어가 비어있으면 처음 화면으로 돌아간다.
+    // 글자를 다 지우면: 고른 키워드가 있으면 키워드 결과로, 없으면 처음 화면으로 돌아간다.
     private fun showSuggestions(keyword: String) {
         val query = keyword.trim()
 
         if (query.isEmpty()) {
-            if (screen != Screen.HOME) goHome()
+            if (!keywordFilter.isEmpty()) {
+                searchedKeyword = ""
+                renderResults("", scrollTop = false)
+            } else if (screen != Screen.HOME) {
+                goHome()
+            }
             return
         }
         backToMap = false
@@ -817,7 +850,7 @@ class SearchActivity : AppCompatActivity() {
         val filterValues = keywordFilter.selectedPairs().map { it.second }.toSet()
         resultAdapter.updateItems(sorted, query, filterValues)
         showScreen(Screen.RESULTS)
-        renderResultChips(relatedKeywords(matched, query, filterValues))
+        renderResultChips(query, matched, filterValues)
         tvResultCount.text = countText(query, sorted.size)
         tvSort.text = if (sortByDistance) "거리순" else "추천순"
         if (scrollTop) rvSearchResults.scrollToPosition(0)
@@ -833,9 +866,16 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
-    // "'꽃' 검색 결과 7개" (개수만 분홍). 필터만 고른 경우는 "필터 결과 7개"
+    // "'꽃' 검색 결과 7개" (개수만 분홍). 키워드만 고른 경우는 "'도시락·귀여운' 키워드 결과 7개"
     private fun countText(query: String, count: Int): CharSequence {
-        val sb = SpannableStringBuilder(if (query.isNotEmpty()) "'$query' 검색 결과 " else "필터 결과 ")
+        val values = keywordFilter.selectedPairs().map { it.second }
+        val label = when {
+            query.isNotEmpty() -> "'$query' 검색 결과 "
+            values.isEmpty() -> "검색 결과 "
+            values.size <= 2 -> "'${values.joinToString("·")}' 키워드 결과 "
+            else -> "'${values.take(2).joinToString("·")} 외 ${values.size - 2}개' 키워드 결과 "
+        }
+        val sb = SpannableStringBuilder(label)
         val start = sb.length
         sb.append(count.toString())
         sb.setSpan(ForegroundColorSpan(SearchColors.PINK), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -844,8 +884,10 @@ class SearchActivity : AppCompatActivity() {
         return sb
     }
 
-    // 결과 위 칩 줄: [필터] + 고른 필터("도시락 ✕") + 연관 검색어
-    private fun renderResultChips(related: List<String>) {
+    // 결과 위 칩 줄: [필터] + 고른 키워드("도시락 ✕") + 연관 칩
+    //  · 글자로 검색한 결과: 연관 검색어 (누르면 그 단어로 다시 검색, 고른 키워드는 그대로)
+    //  · 키워드만 고른 결과: #키워드 (누르면 그 키워드를 하나 더 골라서 좁힌다)
+    private fun renderResultChips(query: String, matched: List<CakeStore>, filterValues: Set<String>) {
         layoutResultChips.removeAllViews()
 
         fun add(view: View) {
@@ -864,10 +906,30 @@ class SearchActivity : AppCompatActivity() {
                 onFilterChanged()
             })
         }
-        for (keyword in related) {
-            add(SearchChips.related(this, keyword) { performSearch(keyword) })
+        if (query.isNotEmpty()) {
+            for (keyword in relatedKeywords(matched, query, filterValues)) {
+                add(SearchChips.related(this, keyword) { performSearch(keyword) })
+            }
+        } else {
+            for (k in narrowingKeywords(matched)) {
+                add(SearchChips.related(this, "#${k.value}") {
+                    keywordFilter.add(k.key, k.value)
+                    onFilterChanged()
+                })
+            }
         }
         scrollResultChips.scrollTo(0, 0)
+    }
+
+    // 키워드만 고른 결과에서 더 좁힐 키워드: 결과 가게들이 많이 가진 키워드 중
+    // 이미 고른 분류는 빼고(같은 분류끼리는 '하나라도'라서 오히려 늘어남), 결과 전부가 가진 키워드도 뺀다(골라도 안 줄어듦)
+    private fun narrowingKeywords(matched: List<CakeStore>): List<KeywordFilter.KeywordCount> {
+        val picked = keywordFilter.selectedPairs()
+        val skipKeys = picked.map { it.first }.toSet()
+        val pickedValues = picked.map { it.second }.toSet()
+        return KeywordFilter.countKeywords(matched, skipKeys)
+            .filter { it.value !in pickedValues && it.stores < matched.size }
+            .take(MAX_RELATED)
     }
 
     // 연관 검색어: 검색 결과 가게들이 많이 가진 태그 (검색어·고른 필터와 같은 건 빼고)
@@ -890,22 +952,30 @@ class SearchActivity : AppCompatActivity() {
     }
 
     // 인기 검색 키워드: 가게들이 많이 가진 키워드 순 (검색 횟수를 모으는 기능은 없어서 가게 수로 정한다)
+    // 누르면 글자 없이 그 키워드 하나만 고른 상태로 바로 결과
     private fun renderPopular() {
-        val counts = HashMap<String, Int>()
-        for (store in StoreRepository.stores) {
-            val tags = store.allTags().map { KeywordFilter.clean(it) }.filter { CakeStore.isRealTag(it) }.distinct()
-            for (tag in tags) counts[tag] = (counts[tag] ?: 0) + 1
-        }
-        val keywords = counts.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .map { it.key }
-            .take(MAX_POPULAR)
+        val keywords = KeywordFilter.countKeywords(StoreRepository.stores).take(MAX_POPULAR)
 
         chipsPopular.removeAllViews()
-        for (keyword in keywords) {
-            chipsPopular.addView(SearchChips.keyword(this, keyword) { performSearch(keyword) })
+        for (k in keywords) {
+            chipsPopular.addView(SearchChips.keyword(this, k.value) { selectKeyword(k.key, k.value) })
         }
         layoutPopular.visibility = if (keywords.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    // 키워드 하나만 고른 결과 (인기 검색 키워드 칩)
+    private fun selectKeyword(categoryKey: String, value: String) {
+        backToMap = false
+        suppressTextWatcher = true
+        etSearch.setText("")
+        suppressTextWatcher = false
+        updateBoxButtons()
+        hideKeyboard()
+
+        keywordFilter.clear()
+        keywordFilter.add(categoryKey, value)
+        searchedKeyword = ""
+        renderResults("", scrollTop = true)
     }
 
     // ── 최근 검색어 ─────────────────────────────────────────────

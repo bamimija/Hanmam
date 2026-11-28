@@ -18,8 +18,10 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 
 // ─────────────────────────────────────────────────────────────
-// 키워드 필터 — 글자 검색에서 키워드를 여러 개 골라서 가게 거르기
+// 키워드 필터 — 키워드를 여러 개 골라서 가게 거르기 (글자 없이 키워드만으로도, 글자 검색 결과를 좁힐 때도)
 //
+//  · 검색 첫 화면: 인기 검색 키워드 칩을 누르면 그 키워드 하나만 고른 상태로 바로 결과,
+//    [키워드 고르기] 를 누르면 아래 필터 화면에서 여러 개 골라서 결과.
 //  · 검색 결과 위 칩 줄의 [필터] 를 누르면 아래에서 필터 화면이 올라온다. (지도 화면 검색창의 필터 아이콘도 같은 화면)
 //    분류(모양, 스타일, 캐릭터 …)마다 가게 태그에 실제로 있는 키워드를 칩으로 보여주고 여러 개 고른다.
 //  · 같은 분류 안에서는 "하나라도" (도시락 또는 컵), 다른 분류끼리는 "모두" (도시락·컵 중 하나 + 귀여운).
@@ -36,6 +38,9 @@ class KeywordFilter {
 
     // 필터 화면의 한 덩어리: 분류 + 그 분류에 있는 키워드들 (가게가 많은 순)
     class Section(val category: Category, val options: List<String>)
+
+    // 키워드 하나와 그 키워드가 있는 가게 수 (인기 검색 키워드 · 결과 위 키워드 칩에서 씀)
+    class KeywordCount(val key: String, val value: String, val stores: Int)
 
     companion object {
         val CATEGORIES = listOf(
@@ -55,6 +60,26 @@ class KeywordFilter {
 
         // "레터링(문구만)" → "레터링" (자동완성 키워드와 같은 방식으로 괄호 설명을 뗀다)
         fun clean(tag: String): String = tag.substringBefore("(").substringBefore("（").trim()
+
+        // 가게들이 가진 키워드를 가게가 많은 순으로 센다.
+        // 같은 키워드가 여러 분류에 있으면 가게가 더 많은 분류 하나로 친다. skipKeys = 빼고 셀 분류
+        fun countKeywords(stores: List<CakeStore>, skipKeys: Set<String> = emptySet()): List<KeywordCount> {
+            val best = HashMap<String, KeywordCount>()
+            for (category in CATEGORIES) {
+                if (category.key in skipKeys) continue
+                val counts = HashMap<String, Int>()
+                for (store in stores) {
+                    for (tag in category.tags(store).map { clean(it) }.filter { CakeStore.isRealTag(it) }.distinct()) {
+                        counts[tag] = (counts[tag] ?: 0) + 1
+                    }
+                }
+                for ((value, n) in counts) {
+                    val old = best[value]
+                    if (old == null || n > old.stores) best[value] = KeywordCount(category.key, value, n)
+                }
+            }
+            return best.values.sortedWith(compareByDescending<KeywordCount> { it.stores }.thenBy { it.value })
+        }
     }
 
     // 고른 키워드: 분류 key → 키워드들 (고른 순서 유지)
@@ -76,6 +101,11 @@ class KeywordFilter {
 
     fun clear() {
         selected.clear()
+    }
+
+    // 키워드 하나 더 고르기 (인기 검색 키워드 · 결과 위 키워드 칩)
+    fun add(categoryKey: String, value: String) {
+        selected.getOrPut(categoryKey) { LinkedHashSet() }.add(value)
     }
 
     fun remove(categoryKey: String, value: String) {
