@@ -223,13 +223,15 @@ class SearchResultAdapter(
             holder.tvTags.text = tags.joinToString(" ") { "#$it" }
         }
 
-        // 가게 사진: imageUrl이 없으면 임시 이미지(회색 칸 + 아이콘)만 보여준다.
-        // 가게별 사진을 넣을 때는 아래 주석의 Glide 코드를 켜면 된다.
+        // 가게 사진: imageUrl(대표 사진)이 있으면 PC 검색 서버에서 받아서 보여주고,
+        // 없으면 임시 이미지(회색 칸 + 아이콘)만 보인다. (사진 받는 건 PhotoSearch.kt 의 RemoteImage)
         if (store.imageUrl.isBlank()) {
+            holder.ivPhoto.setTag(R.id.ivPhoto, null)   // 다른 가게 사진이 늦게 도착해도 안 넣게
+            holder.ivPhoto.setImageDrawable(null)
             holder.ivPhoto.visibility = View.GONE
         } else {
             holder.ivPhoto.visibility = View.VISIBLE
-            // Glide.with(holder.itemView).load(store.imageUrl).centerCrop().into(holder.ivPhoto)
+            RemoteImage.load(holder.ivPhoto, store.imageUrl)
         }
 
         holder.itemView.setOnClickListener { onItemClick(store) }

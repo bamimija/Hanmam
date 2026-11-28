@@ -187,6 +187,9 @@ class StoreDetailActivity : AppCompatActivity() {
             imgStore.visibility = View.GONE
         }
 
+        // 작은 사진 줄 (photoUrls 가 있는 가게만) + 사진을 누르면 원본 비율로 크게 보기. (StorePhotoStrip.kt)
+        StorePhotoStrip.bind(findViewById<View>(R.id.storePhotos), store.photoUrls, imgStore, store.imageUrl)
+
         // #태그 칩: "레터링(문구만)" 처럼 괄호가 붙은 태그는 괄호 앞부분만 보여준다.
         val tags = store.allTags()
             .map { it.substringBefore("(").substringBefore("（").trim() }

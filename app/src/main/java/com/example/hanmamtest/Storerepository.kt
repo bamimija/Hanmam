@@ -47,6 +47,8 @@ object StoreRepository {
                     val longitude = getDoubleField(doc, "longitude")
                     val instagramUrl = doc.getString("instagramUrl") ?: ""
                     val imageUrl = doc.getString("imageUrl") ?: ""
+                    // 작은 사진 주소 목록 (없으면 빈 목록 → 상세페이지 사진 줄이 안 보임)
+                    val photoUrls = (doc.get("photoUrls") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                     val particulars = doc.getString("particulars") ?: ""
 
                     // anniversary1, anniversary2 ... 처럼 번호 붙은 필드들을
@@ -71,6 +73,7 @@ object StoreRepository {
                         longitude = longitude,
                         instagramUrl = instagramUrl,
                         imageUrl = imageUrl,
+                        photoUrls = photoUrls,
                         anniversaries = anniversaries,
                         cakeTypes = cakeTypes,
                         characters = characters,

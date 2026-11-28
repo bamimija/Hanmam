@@ -12,6 +12,7 @@ data class CakeStore(
     val longitude: Double = 0.0,
     val instagramUrl: String = "",
     val imageUrl: String = "",                        // 가게 사진 주소 (없으면 임시 이미지 표시)
+    val photoUrls: List<String> = emptyList(),        // 상세페이지 작은 사진 주소들 (Firestore photoUrls)
     val anniversaries: List<String> = emptyList(),   // 기념일 (군대, 효도, 1주년...)
     val cakeTypes: List<String> = emptyList(),        // 케이크 종류 (레터링, 디자인)
     val characters: List<String> = emptyList(),       // 캐릭터 (루피, 산리오...)
