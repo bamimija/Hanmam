@@ -1,157 +1,358 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 검색 화면 (피그마 기준)
+     맨 위 제목 / 검색창(돋보기 + 글자 + 지우기·카메라) / 아래 내용 / 하단 메뉴
+     아래 내용은 화면 상태에 따라 하나만 보인다 (SearchActivity.showScreen)
+       처음   : 케이크 사진으로 찾기 카드 + 최근 검색어 + 인기 검색 키워드
+       입력 중 : 자동완성 (키워드 / 가게)
+       결과   : 필터·연관 검색어 칩 + 'OO' 검색 결과 N개 + 정렬 + 가게 카드
+                (사진 검색 결과도 같은 목록에 어댑터만 바꿔서 보여준다) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layoutSearchRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:fitsSystemWindows="true"
-    android:background="#FFFFFF">
+    android:background="#FDF3F4"
+    android:orientation="vertical">
 
-    <!-- 상단 검색바 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
+        android:text="검색"
+        android:textColor="#1A1A1A"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <!-- 검색창 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:layout_margin="12dp"
-        android:background="#F2F3F5"
+        android:layout_height="56dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_search_card"
+        android:elevation="3dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp">
 
         <ImageView
-            android:id="@+id/btnBack"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@android:drawable/ic_menu_revert" />
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:alpha="0.45"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_search_dark" />
 
         <EditText
             android:id="@+id/etSearch"
             android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_marginHorizontal="10dp"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
             android:background="@null"
-            android:hint="케이크 가게 이름, 키워드 검색"
+            android:hint="가게명, 지역, 키워드로 검색해보세요"
             android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
             android:inputType="text"
+            android:maxLines="1"
+            android:textColor="#1A1A1A"
+            android:textColorHint="#9A9A9A"
             android:textSize="15sp" />
 
-        <!-- 사진 검색(카메라) 버튼 -->
+        <!-- 글자가 있을 때: 지우기 -->
+        <ImageView
+            android:id="@+id/btnClear"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="검색어 지우기"
+            android:padding="7dp"
+            android:src="@drawable/ic_clear_circle"
+            android:visibility="gone" />
+
+        <!-- 글자가 없을 때: 케이크 사진으로 찾기 (길게 누르면 검색 서버 주소 바꾸기) -->
         <ImageView
             android:id="@+id/btnCamera"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="8dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_camera" />
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_search_camera_btn"
+            android:contentDescription="케이크 사진으로 찾기"
+            android:padding="9dp"
+            android:src="@drawable/ic_camera_white" />
     </LinearLayout>
 
-    <!-- 카테고리 칩 -->
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scrollbars="none"
-        android:paddingHorizontal="12dp"
-        android:paddingBottom="8dp">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <!-- 최근검색 칩: 누르면 최근 검색어 목록으로 돌아간다 -->
-            <TextView
-                android:id="@+id/chipRecent"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:background="#333333"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
-                android:text="최근검색"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp" />
-
-        </LinearLayout>
-    </HorizontalScrollView>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#E0E0E0" />
-
-    <!-- 정렬 버튼: 검색순 | 내 거리순 (글자 검색 결과 화면에서만 보임) -->
-    <LinearLayout
-        android:id="@+id/layoutSort"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/tvSortRelevance"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="6dp"
-            android:text="검색순"
-            android:textColor="#111111"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <View
-            android:layout_width="1dp"
-            android:layout_height="12dp"
-            android:layout_marginHorizontal="6dp"
-            android:background="#DDDDDD" />
-
-        <TextView
-            android:id="@+id/tvSortDistance"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="6dp"
-            android:text="내 거리순"
-            android:textColor="#999999"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <!-- 최근 검색 목록 / 자동완성 목록 / 검색 결과 목록
-         세 RecyclerView를 겹쳐 놓고 화면 상태에 따라 visibility로 전환한다.
-         (사진 검색 결과도 rvSearchResults에 어댑터만 바꿔서 보여준다) -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvSearchHistory"
+        <!-- 처음 화면 -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollSearchHome"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:visibility="visible" />
+            android:clipToPadding="false"
+            android:paddingBottom="24dp">
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp">
+
+                <!-- 케이크 사진으로 찾기 (누르면 사진 선택 / 카메라로 촬영) -->
+                <LinearLayout
+                    android:id="@+id/cardPhotoSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_photo_search_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_search_camera_btn"
+                        android:importantForAccessibility="no"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_camera_white" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="케이크 사진으로 찾기"
+                            android:textColor="#1A1A1A"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="사진을 올리면 비슷한 케이크를 파는 가게를 찾아드려요"
+                            android:textColor="#8C8C8C"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right" />
+                </LinearLayout>
+
+                <!-- 최근 검색어 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="최근 검색어"
+                        android:textColor="#1A1A1A"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnClearHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:drawableEnd="@drawable/ic_close_small"
+                        android:drawablePadding="4dp"
+                        android:padding="4dp"
+                        android:text="전체 삭제"
+                        android:textColor="#333333"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipsRecent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="8dp" />
+
+                <TextView
+                    android:id="@+id/tvNoRecent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="최근 검색어가 없어요"
+                    android:textColor="#9A9A9A"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <!-- 인기 검색 키워드 (가게 정보를 받은 뒤에 채운다) -->
+                <LinearLayout
+                    android:id="@+id/layoutPopular"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="26dp"
+                        android:background="#E8DCDF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="26dp"
+                        android:text="인기 검색 키워드"
+                        android:textColor="#1A1A1A"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipsPopular"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- 입력 중: 자동완성 -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvSuggestions"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_search_card"
+            android:clipToOutline="true"
             android:visibility="gone" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvSearchResults"
+        <!-- 결과 (글자 검색 / 사진 검색) -->
+        <LinearLayout
+            android:id="@+id/layoutResults"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <!-- 검색 결과가 0개일 때 보여줄 안내 텍스트 (사진 검색 메시지도 여기에 표시) -->
-        <TextView
-            android:id="@+id/tvNoResult"
-            android:layout_width="wrap_content"
+            <!-- [필터] + 고른 필터 + 연관 검색어 (글자 검색 결과에서만) -->
+            <HorizontalScrollView
+                android:id="@+id/scrollResultChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:clipToPadding="false"
+                android:paddingHorizontal="16dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/layoutResultChips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- 'OO' 검색 결과 N개 / 추천순 -->
+            <LinearLayout
+                android:id="@+id/layoutResultHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp">
+
+                <TextView
+                    android:id="@+id/tvResultCount"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#1A1A1A"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/tvSort"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawableEnd="@drawable/ic_expand_more"
+                    android:drawablePadding="2dp"
+                    android:gravity="center_vertical"
+                    android:padding="6dp"
+                    android:text="추천순"
+                    android:textColor="#333333"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvSearchResults"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="16dp" />
+        </LinearLayout>
+
+        <!-- 안내 문구: 결과 없음 / 사진으로 찾는 중(동그라미 같이) / 오류 -->
+        <LinearLayout
+            android:id="@+id/layoutMessage"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="검색 결과가 없어요"
-            android:textColor="#999999"
-            android:textSize="14sp"
-            android:visibility="gone" />
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="32dp"
+            android:visibility="gone">
 
+            <ProgressBar
+                android:id="@+id/progressSearch"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginBottom="14dp"
+                android:indeterminateTint="#EC6F86"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvNoResult"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="검색 결과가 없어요"
+                android:textColor="#8C8C8C"
+                android:textSize="14sp" />
+        </LinearLayout>
     </FrameLayout>
+
+    <!-- 하단 메뉴 (지도 화면과 같은 메뉴. 색·동작은 SearchActivity.setupBottomNav) -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/white"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 
 </LinearLayout>

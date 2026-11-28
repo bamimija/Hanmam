@@ -42,9 +42,22 @@
         <activity android:name=".SettingActivity"/>
         <activity android:name=".WriteReviewActivity" />
         <activity android:name=".MyReviewsActivity" />
+        <!-- 검색 화면: 처음엔 키보드를 안 띄우고(피그마), 키보드가 올라오면 화면을 줄여서 맞춘다 -->
         <activity
             android:name=".SearchActivity"
-            android:windowSoftInputMode="stateVisible" />
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <!-- 사진 검색 '카메라로 촬영': 카메라 앱이 찍은 사진을 앱 캐시 폴더에 저장하게 해주는 FileProvider
+             (저장 위치는 res/xml/file_paths.xml, 쓰는 곳은 SearchActivity.launchCamera) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
 
     </application>

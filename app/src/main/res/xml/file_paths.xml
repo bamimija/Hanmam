@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 사진 검색 '카메라로 촬영': 카메라 앱이 찍은 사진을 앱 캐시의 camera 폴더에 저장한다 (SearchActivity.launchCamera) -->
+<paths>
+    <cache-path
+        name="camera"
+        path="camera/" />
+</paths>

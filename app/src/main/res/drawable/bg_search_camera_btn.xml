@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 검색창 오른쪽 카메라 버튼: 분홍 둥근 네모 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#EC6F86" />
+    <corners android:radius="12dp" />
+</shape>

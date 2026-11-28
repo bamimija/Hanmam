@@ -1,11 +1,12 @@
 package com.example.hanmamtest
 
 // 사진(카메라) 검색
-// 앨범에서 고른 케이크 사진을 PC 검색 서버(search3_server.py)로 보내고, 비슷한 케이크가 있는 가게 목록을 받는다.
+// 앨범에서 고르거나 카메라로 찍은 케이크 사진을 PC 검색 서버(search3_server.py)로 보내고, 비슷한 케이크가 있는 가게 목록을 받는다.
 // 자르기(SAM 3) · 유사도(DINOv2) · 가게마다 제일 비슷한 사진 1장 · 정렬 · 컷(MIN_SCORE)까지 전부 서버가 해서 보내주므로
 // 앱은 받은 순서대로 보여주기만 한다. 컷을 바꿔도 앱은 안 고쳐도 된다.
 //
-// 쓰는 곳: SearchActivity (카메라 버튼 → 앨범 → PhotoSearchController.search(uri))
+// 쓰는 곳: SearchActivity (검색창 카메라 버튼 · '케이크 사진으로 찾기' 카드 → 사진 선택 / 카메라로 촬영
+//          → PhotoSearchController.search(uri))
 // 서버 주소: 처음 카메라 버튼을 누를 때 물어보고, 카메라 버튼을 길게 누르면 바꿀 수 있다.
 //   집 와이파이  : 검색 서버 창에 뜨는 "폰에서 열기" 주소 (http://192.168.x.x:8000)
 //   학교·밖     : Tailscale 주소 (http://100.x.x.x:8000)  — 폰과 PC 둘 다 Tailscale 켜기
@@ -14,14 +15,13 @@ package com.example.hanmamtest
 // http 주소라서 AndroidManifest.xml 의 <application> 에 android:usesCleartextTraffic="true" 가 필요하다.
 //
 // 팀원 메모
-//  · 결과 목록 모양을 바꾸려면 PhotoSearchAdapter 만 고치면 된다 (지금은 글자 검색 카드 item_search_result 재사용).
+//  · 결과 화면: 맨 위에 '올린 사진 + 이 사진과 비슷한 가게'(item_search_photo_header.xml),
+//    그 아래는 글자 검색과 같은 가게 카드(item_search_result.xml · SearchCards.kt 의 StoreCardHolder).
+//    카드 사진은 그 가게에서 제일 비슷한 사진, #태그는 그 사진의 키워드 (찍은 케이크와 겹치는 키워드는 굵게).
 //  · 서버 응답(JSON) 전체 형식은 PC 의 search3_server.py 맨 위 설명에 있다.
 //    results = 가게 목록 (이미 유사도 순 정렬 + 컷 + 가게별 1장). 앱에서 다시 정렬·컷 할 필요 없음.
 //  · 서버 가게 이름(크롤링) ↔ 앱 가게(Firestore 문서 ID)는 이름으로 맞춘다 (findStore).
 //    안 맞는 가게는 Logcat 에 "앱 가게 목록에 없는 가게" 로 찍힌다.
-//  · 키워드 (서버의 DINOv3 키워드 분류기): 찍은 케이크 키워드는 맨 위 줄에, 가게마다 대표 사진 키워드는 카드에
-//    "#리본 #귀여운" 처럼 보여준다. 찍은 케이크와 겹치는 키워드는 파란 굵은 글씨, 나머지는 회색.
-//    순서는 여전히 사진 유사도 순 (키워드는 순서에 안 들어감). 서버에서 키워드가 꺼져 있으면 예전 화면과 같다.
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -41,7 +41,6 @@ import android.text.style.StyleSpan
 import android.util.Base64
 import android.util.Log
 import android.util.LruCache
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -49,7 +48,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -225,15 +223,15 @@ object PhotoSearchApi {
         }
     }
 
-    // 앨범 사진 → 회전(EXIF) 반영 + 긴 변 1600 으로 줄인 JPEG
-    private fun prepareJpeg(context: Context, uri: Uri): ByteArray {
+    // 앨범·카메라 사진 → 회전(EXIF) 반영 + 긴 변을 maxSide 로 줄인 Bitmap
+    private fun decodeScaled(context: Context, uri: Uri, maxSide: Int): Bitmap {
         val cr = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("사진을 열 수 없어요")
 
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         val src = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
             ?: throw IOException("사진을 열 수 없어요")
@@ -248,15 +246,24 @@ object PhotoSearchApi {
             ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
             ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
         }
-        val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(src.width, src.height))
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(src.width, src.height))
         if (scale < 1f) m.postScale(scale, scale)
-        val bmp = if (m.isIdentity) src else Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        if (m.isIdentity) return src
+        val bmp = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        if (bmp !== src) src.recycle()
+        return bmp
+    }
 
+    // 결과 맨 위에 보여줄 '올린 사진' (작게)
+    fun thumbnail(context: Context, uri: Uri, maxSide: Int = 320): Bitmap = decodeScaled(context, uri, maxSide)
+
+    // 서버로 올릴 JPEG (긴 변 1600)
+    private fun prepareJpeg(context: Context, uri: Uri): ByteArray {
+        val bmp = decodeScaled(context, uri, MAX_SIDE)
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
-        if (bmp !== src) bmp.recycle()
-        src.recycle()
-        Log.d(TAG, "올릴 사진 ${out.size() / 1024}KB (sample $sample)")
+        bmp.recycle()
+        Log.d(TAG, "올릴 사진 ${out.size() / 1024}KB")
         return out.toByteArray()
     }
 
@@ -325,10 +332,10 @@ object RemoteImage {
 }
 
 // 키워드 글자 "#리본  #귀여운"
-// hit 이 null 이면 전부 파란 굵은 글씨(찍은 케이크 키워드),
-// 아니면 hit 에 든 것(찍은 케이크와 겹치는 키워드)만 파란 굵은 글씨, 나머지는 회색.
+// hit 이 null 이면 전부 분홍 굵은 글씨(찍은 케이크 키워드),
+// 아니면 hit 에 든 것(찍은 케이크와 겹치는 키워드)만 분홍 굵은 글씨, 나머지는 회색.
 object KeywordText {
-    private val ON = Color.parseColor("#2F6BFF")      // 글자 검색 카드의 태그 색과 같음
+    private val ON = Color.parseColor("#E8566F")      // 카드 #태그 글씨와 같은 분홍
     private val OFF = Color.parseColor("#AAAAAA")
     private val LABEL = Color.parseColor("#888888")
     private const val JOIN = "⁠"                   // 키워드 글자 중간에서 줄이 안 바뀌게 (눈에 안 보이는 문자)
@@ -354,14 +361,15 @@ object KeywordText {
     }
 }
 
-// 사진 검색 결과 목록: 맨 위 한 줄은 '잘라낸 사진 + 안내 + 찍은 케이크 키워드', 그 아래는 가게 카드
-// (가게 카드는 글자 검색 결과와 같은 item_search_result 모양을 그대로 씀. 태그 줄에 대표 사진 키워드)
+// 사진 검색 결과 목록: 맨 위 한 줄은 '올린 사진 + 이 사진과 비슷한 가게 + 찍은 케이크 키워드',
+// 그 아래는 글자 검색 결과와 같은 가게 카드 (SearchCards.kt 의 StoreCardHolder)
 class PhotoSearchAdapter(
-    private val onStoreClick: (PhotoMatch, CakeStore?) -> Unit
+    private val onStoreClick: (PhotoMatch, CakeStore?) -> Unit,
+    private val distanceOf: (CakeStore) -> Float?
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     class Header(
-        val crop: Bitmap?,
+        val photo: Bitmap?,                         // 올린 사진 (작게)
         val title: String,
         val sub: String,
         val keywords: List<String> = emptyList(),   // 찍은 케이크 키워드
@@ -384,20 +392,15 @@ class PhotoSearchAdapter(
         notifyDataSetChanged()
     }
 
-    class HeaderHolder(
-        root: View,
-        val image: ImageView,
-        val title: TextView,
-        val sub: TextView,
-        val keywords: TextView
-    ) : RecyclerView.ViewHolder(root)
+    class HeaderHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val image: ImageView = view.findViewById(R.id.ivQueryPhoto)
+        val title: TextView = view.findViewById(R.id.tvPhotoTitle)
+        val sub: TextView = view.findViewById(R.id.tvPhotoSub)
+        val keywords: TextView = view.findViewById(R.id.tvPhotoKeywords)
 
-    class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val tvName: TextView = view.findViewById(R.id.tvResultName)
-        val tvDescription: TextView = view.findViewById(R.id.tvResultDescription)
-        val tvTags: TextView = view.findViewById(R.id.tvResultTags)
-        val tvAddress: TextView = view.findViewById(R.id.tvResultAddress)
-        val ivPhoto: ImageView = view.findViewById(R.id.ivPhoto)
+        init {
+            image.clipToOutline = true   // 둥근 모서리 (XML 속성은 안드로이드 12부터라 코드로도)
+        }
     }
 
     override fun getItemViewType(position: Int): Int = if (position == 0) TYPE_HEADER else TYPE_ROW
@@ -405,98 +408,49 @@ class PhotoSearchAdapter(
     override fun getItemCount(): Int = if (header == null) 0 else 1 + rows.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        if (viewType == TYPE_ROW) {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_search_result, parent, false)
-            return RowHolder(view)
-        }
-        // 맨 위 안내 줄은 코드로 만듦 (레이아웃 파일을 따로 안 늘리려고)
-        val ctx = parent.context
-        val dp = ctx.resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(px(16), px(16), px(16), px(4))
-            layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        val image = ImageView(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(px(88), px(88)).apply { marginEnd = px(12) }
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundResource(R.drawable.bg_store_photo)
-        }
-        val texts = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val title = TextView(ctx).apply {
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#111111"))
-        }
-        val sub = TextView(ctx).apply {
-            textSize = 13f
-            setTextColor(Color.parseColor("#888888"))
-            setPadding(0, px(4), 0, 0)
-        }
-        val keywords = TextView(ctx).apply {
-            textSize = 14f
-            setTextColor(Color.parseColor("#2F6BFF"))
-            setPadding(0, px(6), 0, 0)
-            setLineSpacing(px(2).toFloat(), 1f)
-        }
-        texts.addView(title)
-        texts.addView(sub)
-        texts.addView(keywords)
-        root.addView(image)
-        root.addView(texts)
-        return HeaderHolder(root, image, title, sub, keywords)
+        if (viewType == TYPE_ROW) return StoreCardHolder.create(parent)
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_search_photo_header, parent, false)
+        return HeaderHolder(view)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         if (holder is HeaderHolder) {
             val h = header ?: return
-            holder.image.setImageBitmap(h.crop)
-            holder.image.visibility = if (h.crop == null) View.GONE else View.VISIBLE
+            holder.image.setImageBitmap(h.photo)
+            holder.image.visibility = if (h.photo == null) View.GONE else View.VISIBLE
             holder.title.text = h.title
             holder.sub.text = h.sub
-            when {
-                !h.keywordsOn -> holder.keywords.visibility = View.GONE
-                h.keywords.isEmpty() -> {
-                    holder.keywords.visibility = View.VISIBLE
-                    holder.keywords.text = KeywordText.gray("이 케이크 키워드 · 붙일 만한 키워드가 없어요")
-                }
-                else -> {
-                    holder.keywords.visibility = View.VISIBLE
-                    holder.keywords.text = KeywordText.gray("이 케이크 키워드\n")
-                        .append(KeywordText.build(h.keywords, null))
-                }
+            if (h.keywordsOn && h.keywords.isNotEmpty()) {
+                holder.keywords.visibility = View.VISIBLE
+                holder.keywords.text = KeywordText.gray("이 케이크 키워드  ").append(KeywordText.build(h.keywords, null))
+            } else {
+                holder.keywords.visibility = View.GONE
             }
             return
         }
-        val r = holder as RowHolder
+        val card = holder as StoreCardHolder
         val row = rows[position - 1]
         val m = row.match
         val s = row.store
 
-        r.tvName.text = s?.name ?: m.storeName
-        val desc = s?.description ?: ""
-        r.tvDescription.text = desc
-        r.tvDescription.visibility = if (desc.isBlank()) View.GONE else View.VISIBLE
-        r.tvTags.visibility = View.VISIBLE
-        val info = String.format(Locale.US, "사진 유사도 %.2f", m.score) +
-                (if (m.similarCount > 1) " · 비슷한 사진 ${m.similarCount}장" else "") +
-                (if (m.matchedKeywords.isNotEmpty()) " · 겹치는 키워드 ${m.matchedKeywords.size}개" else "")
-        // 둘째 줄: 대표 사진 키워드 (찍은 케이크와 겹치는 것은 파란 굵은 글씨)
-        r.tvTags.text = if (m.keywords.isEmpty()) info
-        else SpannableStringBuilder(info).append("\n").append(KeywordText.build(m.keywords, m.matchedKeywords.toSet()))
-        r.tvAddress.text = s?.address ?: "앱 가게 목록에 없는 가게 (${m.storeId})"
-        r.ivPhoto.visibility = View.VISIBLE
-        RemoteImage.load(r.ivPhoto, m.photoUrl)
-        r.itemView.alpha = if (row.dim) 0.55f else 1f
-        r.itemView.setOnClickListener { onStoreClick(m, s) }
+        // #태그: 찍은 케이크와 겹치는 키워드(굵게) → 그 사진의 나머지 키워드. 키워드가 없으면 가게 태그
+        val photoTags = (m.matchedKeywords + m.keywords).distinct()
+        val tags = when {
+            photoTags.isNotEmpty() -> photoTags.take(3)
+            s != null -> StoreCardHolder.storeTags(s)
+            else -> emptyList()
+        }
+        card.bind(
+            name = s?.name ?: m.storeName,
+            store = s,
+            photoUrl = m.photoUrl,
+            tags = tags,
+            boldTags = m.matchedKeywords.toSet(),
+            distance = s?.let { distanceOf(it) },
+            dim = row.dim,
+            onClick = { onStoreClick(m, s) }
+        )
     }
 
     companion object {
@@ -505,29 +459,35 @@ class PhotoSearchAdapter(
     }
 }
 
-// SearchActivity 에 붙이는 부분: 화면 전환·로딩 문구·결과 그리기·서버 주소 입력
+// SearchActivity 에 붙이는 부분: 찾는 중 문구 · 결과 그리기 · 오류 문구 · 서버 주소 입력
 class PhotoSearchController(
     private val activity: AppCompatActivity,
     private val recyclerView: RecyclerView,         // 검색 결과 목록 (글자 검색과 같이 씀, 어댑터만 바꿈)
-    private val messageView: TextView,              // '검색 결과가 없어요' 자리 (로딩·오류 문구에 잠깐 씀)
+    private val messageBox: View,                   // 가운데 안내 칸 (동그라미 + 글자)
+    private val messageView: TextView,              // 안내 글자 ('비슷한 케이크 가게를 찾고 있어요', 오류)
+    private val progressView: View,                 // 찾는 중 동그라미
     private val onShow: () -> Unit,                 // 사진 결과 화면으로 전환
-    private val onStoreSelected: (CakeStore) -> Unit
+    private val onStoreSelected: (CakeStore) -> Unit,
+    distanceOf: (CakeStore) -> Float?
 ) {
-    private val originalMessage: CharSequence = messageView.text
     private var generation = 0                      // 다른 화면으로 가면 늦게 온 결과는 버리려고
     private var last: PhotoSearchResult? = null
+    private var lastPhoto: Bitmap? = null           // 올린 사진 (결과 맨 위에 작게)
 
-    val adapter = PhotoSearchAdapter { match, store ->
-        if (store != null) {
-            onStoreSelected(store)
-        } else {
-            Toast.makeText(
-                activity, "'${match.storeName}' 은(는) 앱 가게 목록에 없어서 지도에서 열 수 없어요", Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
+    val adapter = PhotoSearchAdapter(
+        onStoreClick = { match, store ->
+            if (store != null) {
+                onStoreSelected(store)
+            } else {
+                Toast.makeText(
+                    activity, "'${match.storeName}' 은(는) 앱 가게 목록에 없어서 열 수 없어요", Toast.LENGTH_SHORT
+                ).show()
+            }
+        },
+        distanceOf = distanceOf
+    )
 
-    // 카메라 버튼: 서버 주소가 없으면 먼저 물어보고, 있으면 바로 앨범 열기
+    // 카메라 버튼: 서버 주소가 없으면 먼저 물어보고, 있으면 바로 사진 고르기
     fun onCameraClick(openPicker: () -> Unit) {
         if (PhotoSearchApi.serverUrl(activity).isBlank()) {
             showServerDialog(after = openPicker)
@@ -539,12 +499,18 @@ class PhotoSearchController(
     fun search(uri: Uri) {
         val gen = ++generation
         last = null
+        lastPhoto = null
         hideKeyboard()
         onShow()
         if (recyclerView.adapter !== adapter) recyclerView.adapter = adapter
         adapter.clear()
-        showMessage("케이크 사진으로 찾는 중…")
+        showLoading()
         thread {
+            val photo = try {
+                PhotoSearchApi.thumbnail(activity, uri)
+            } catch (e: Exception) {
+                null
+            }
             val result = try {
                 Result.success(PhotoSearchApi.search(activity, uri))
             } catch (e: Exception) {
@@ -552,23 +518,29 @@ class PhotoSearchController(
             }
             activity.runOnUiThread {
                 if (gen != generation || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                result.onSuccess { show(it) }.onFailure { showError(it) }
+                lastPhoto = photo
+                result.onSuccess { show(it, scrollTop = true) }.onFailure { showError(it) }
             }
         }
     }
 
-    // 사진 결과 말고 다른 화면(최근 검색어, 자동완성, 글자 검색 결과)으로 갈 때
+    // 사진 결과 말고 다른 화면(처음 화면, 자동완성, 글자 검색 결과)으로 갈 때
     fun cancel() {
         generation++
-        messageView.text = originalMessage
+        progressView.visibility = View.GONE
     }
 
-    // 가게 목록(Firestore)이 결과보다 늦게 도착했으면 가게 이름만 다시 맞춤
+    // 가게 목록(Firestore)이 결과보다 늦게 도착했으면 가게 이름만 다시 맞춤 (보던 자리는 그대로)
     fun refresh() {
-        last?.let { show(it) }
+        last?.let { show(it, scrollTop = false) }
     }
 
-    private fun show(res: PhotoSearchResult) {
+    // 별점·북마크가 바뀌었을 때 카드만 다시 그림
+    fun refreshCards() {
+        if (last != null) adapter.notifyDataSetChanged()
+    }
+
+    private fun show(res: PhotoSearchResult, scrollTop: Boolean) {
         last = res
         val stores = StoreRepository.stores
         val list = if (res.found) res.results else res.belowCut
@@ -583,18 +555,17 @@ class PhotoSearchController(
             rows.add(PhotoSearchAdapter.Row(m, store, dim = !res.found))
         }
 
-        val cut = String.format(Locale.US, "%.2f", res.minScore)
         val title: String
         val sub: String
         when {
             res.found -> {
-                title = "비슷한 케이크가 있는 가게 ${rows.size}곳"
-                sub = if (res.cakeFound) "잘라낸 케이크로 찾았어요 · 유사도 $cut 이상"
-                else "케이크를 못 찾아서 사진 전체로 찾았어요 · 유사도 $cut 이상"
+                title = "이 사진과 비슷한 가게"
+                sub = "${rows.size}곳 · " +
+                        if (res.cakeFound) "사진에서 케이크만 잘라서 찾았어요" else "케이크를 못 찾아서 사진 전체로 찾았어요"
             }
             rows.isNotEmpty() -> {
                 title = "비슷한 케이크를 못 찾았어요"
-                sub = "유사도 $cut 넘는 가게가 없어서, 그나마 가까운 가게예요"
+                sub = "그나마 가까운 가게 ${rows.size}곳이에요"
             }
             else -> {
                 title = "비슷한 케이크를 못 찾았어요"
@@ -603,10 +574,10 @@ class PhotoSearchController(
             }
         }
         adapter.submit(
-            PhotoSearchAdapter.Header(res.cropImage, title, sub, res.queryKeywords, res.keywordsOn), rows
+            PhotoSearchAdapter.Header(lastPhoto ?: res.cropImage, title, sub, res.queryKeywords, res.keywordsOn), rows
         )
-        messageView.visibility = View.GONE
-        recyclerView.scrollToPosition(0)
+        hideMessage()
+        if (scrollTop) recyclerView.scrollToPosition(0)
     }
 
     private fun showError(e: Throwable) {
@@ -624,9 +595,21 @@ class PhotoSearchController(
         showMessage(msg)
     }
 
+    private fun showLoading() {
+        messageView.text = "비슷한 케이크 가게를 찾고 있어요"
+        progressView.visibility = View.VISIBLE
+        messageBox.visibility = View.VISIBLE
+    }
+
     private fun showMessage(text: String) {
         messageView.text = text
-        messageView.visibility = View.VISIBLE
+        progressView.visibility = View.GONE
+        messageBox.visibility = View.VISIBLE
+    }
+
+    private fun hideMessage() {
+        messageBox.visibility = View.GONE
+        progressView.visibility = View.GONE
     }
 
     private fun hideKeyboard() {

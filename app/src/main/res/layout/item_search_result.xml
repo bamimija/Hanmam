@@ -1,104 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 엔터로 검색했을 때 보여주는 가게 카드 한 줄 (왼쪽 사진 + 오른쪽 정보) -->
+<!-- 검색 결과 가게 카드 한 장 (글자 검색 · 사진 검색 같이 씀)
+     왼쪽 사진 / 가운데 이름 · 별점(앱 리뷰가 있을 때만) · 거리 | 동네 · #태그 / 오른쪽 북마크 · 상세 화살표
+     채우는 건 SearchCards.kt 의 StoreCardHolder. 카드를 누르면 상세 화면으로 간다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="16dp"
-    android:paddingTop="16dp">
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/bg_search_result_card"
+    android:clipToOutline="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <!-- 가게 사진 칸: 사진이 없으면 임시 아이콘 -->
+    <FrameLayout
+        android:id="@+id/layoutResultPhoto"
+        android:layout_width="100dp"
+        android:layout_height="100dp"
+        android:background="@drawable/bg_store_photo"
+        android:clipToOutline="true">
+
+        <ImageView
+            android:id="@+id/ivPlaceholder"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_store_placeholder" />
+
+        <ImageView
+            android:id="@+id/ivPhoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <!-- 가게 사진 칸: imageUrl이 없으면 임시 아이콘, 있으면 ivPhoto에 사진 표시 -->
-        <FrameLayout
-            android:layout_width="88dp"
-            android:layout_height="88dp"
-            android:background="@drawable/bg_store_photo"
-            android:clipToOutline="true">
-
-            <ImageView
-                android:id="@+id/ivPlaceholder"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_store_placeholder" />
-
-            <ImageView
-                android:id="@+id/ivPhoto"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/tvResultName"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#1A1A1A"
+            android:textSize="17sp"
+            android:textStyle="bold" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+        <!-- ★ 4.6 (3) : 앱 리뷰가 있을 때만 -->
+        <TextView
+            android:id="@+id/tvResultRating"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#8C8C8C"
+            android:textSize="13sp"
+            android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/tvResultName"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textColor="#111111"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
+        <!-- 1.1km | 성수동 : 내 위치를 모르면 동네만 -->
+        <TextView
+            android:id="@+id/tvResultPlace"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#454545"
+            android:textSize="13sp"
+            android:visibility="gone" />
 
-                <!-- 내 위치에서의 거리 (위치를 모르면 숨김) -->
-                <TextView
-                    android:id="@+id/tvResultDistance"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:textColor="#2F6BFF"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvResultDescription"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="#666666"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvResultTags"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="#2F6BFF"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvResultAddress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="#999999"
-                android:textSize="13sp" />
-        </LinearLayout>
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/layoutResultTags"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:chipSpacingHorizontal="6dp"
+            app:chipSpacingVertical="6dp" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="16dp"
-        android:background="#F0F0F0" />
+    <!-- 오른쪽: 북마크(위) / 상세 화살표(가운데) -->
+    <FrameLayout
+        android:layout_width="36dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="4dp">
 
+        <ImageView
+            android:id="@+id/btnResultBookmark"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="top|center_horizontal"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="북마크"
+            android:padding="4dp"
+            android:src="@drawable/ic_bookmark_outline" />
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_pink_light"
+            android:importantForAccessibility="no"
+            android:padding="5dp"
+            android:src="@drawable/ic_chevron_right" />
+    </FrameLayout>
 </LinearLayout>

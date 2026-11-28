@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카메라 버튼 / '케이크 사진으로 찾기' 카드를 누르면 아래에서 올라오는 창: 사진 선택 / 카메라로 촬영 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sheet_top"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="28dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="#E0E0E0" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:text="케이크 사진으로 찾기"
+        android:textColor="#1A1A1A"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="원하는 케이크 사진을 올리면 비슷한 케이크를 파는 가게를 찾아드려요"
+        android:textColor="#8C8C8C"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/btnPickPhoto"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_btn_fill_pink"
+        android:gravity="center"
+        android:text="사진 선택"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnTakePhoto"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_btn_outline_pink"
+        android:gravity="center"
+        android:text="카메라로 촬영"
+        android:textColor="#EC6F86"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:lineSpacingExtra="4dp"
+        android:text="· 케이크가 잘 보이도록 정면에서 찍어주세요\n· 밝은 곳에서 선명하게 찍으면 더 잘 찾아요\n· 장식과 색이 보이게 케이크 전체가 나오게 찍어주세요"
+        android:textColor="#9A9A9A"
+        android:textSize="12sp" />
+</LinearLayout>

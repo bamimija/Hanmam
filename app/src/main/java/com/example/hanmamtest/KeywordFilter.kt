@@ -1,8 +1,8 @@
 package com.example.hanmamtest
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -20,13 +20,13 @@ import com.google.android.material.chip.ChipGroup
 // ─────────────────────────────────────────────────────────────
 // 키워드 필터 — 글자 검색에서 키워드를 여러 개 골라서 가게 거르기
 //
-//  · 검색창 아래 칩 줄의 [필터] 를 누르면 아래에서 필터 화면이 올라온다.
+//  · 검색 결과 위 칩 줄의 [필터] 를 누르면 아래에서 필터 화면이 올라온다. (지도 화면 검색창의 필터 아이콘도 같은 화면)
 //    분류(모양, 스타일, 캐릭터 …)마다 가게 태그에 실제로 있는 키워드를 칩으로 보여주고 여러 개 고른다.
 //  · 같은 분류 안에서는 "하나라도" (도시락 또는 컵), 다른 분류끼리는 "모두" (도시락·컵 중 하나 + 귀여운).
 //  · 검색창에 글자가 있으면 그 글자 검색 결과 안에서 거른다.
 //  · 가게 목록(StoreRepository.stores)은 이미 폰에 다 받아져 있어서 파이어베이스 쿼리 없이 폰 안에서 거른다.
-//  · 고른 키워드는 [필터] 옆에 "도시락 ✕" 칩으로 남고, 누르면 그 키워드만 빠진다.
-//  · SearchActivity 에서 쓰는 곳: openFilterSheet / onFilterChanged / updateFilterChips / renderResults
+//  · 고른 키워드는 [필터] 옆에 "도시락 ✕" 칩으로 남고, 누르면 그 키워드만 빠진다. (칩 모양은 SearchCards.kt 의 SearchChips)
+//  · SearchActivity 에서 쓰는 곳: openFilterSheet / onFilterChanged / renderResultChips / renderResults
 // ─────────────────────────────────────────────────────────────
 
 class KeywordFilter {
@@ -72,6 +72,10 @@ class KeywordFilter {
         for ((key, values) in newSelection) {
             if (values.isNotEmpty()) selected[key] = LinkedHashSet(values)
         }
+    }
+
+    fun clear() {
+        selected.clear()
     }
 
     fun remove(categoryKey: String, value: String) {
@@ -122,6 +126,16 @@ class KeywordFilterSheet(
 ) {
     private val density = activity.resources.displayMetrics.density
     private fun px(dp: Int): Int = (dp * density).toInt()
+
+    // 필터 칩 색: 고르면 연한 분홍 바탕 + 분홍 테두리·글씨, 안 고르면 흰 바탕 + 회색 테두리
+    private fun styleChip(chip: Chip) {
+        val checked = intArrayOf(android.R.attr.state_checked)
+        fun colors(on: Int, off: Int) = ColorStateList(arrayOf(checked, intArrayOf()), intArrayOf(on, off))
+        chip.chipBackgroundColor = colors(SearchColors.PINK_LIGHT, Color.WHITE)
+        chip.chipStrokeColor = colors(SearchColors.PINK, SearchColors.LINE)
+        chip.setTextColor(colors(SearchColors.PINK_TEXT, Color.parseColor("#333333")))
+        chip.checkedIconTint = ColorStateList.valueOf(SearchColors.PINK_TEXT)
+    }
 
     fun show() {
         if (stores.isEmpty()) {
@@ -192,6 +206,7 @@ class KeywordFilterSheet(
                 val chip = LayoutInflater.from(activity)
                     .inflate(R.layout.item_filter_chip, group, false) as Chip
                 chip.text = option
+                styleChip(chip)
                 chip.isChecked = draft[key]?.contains(option) == true
                 chip.setOnCheckedChangeListener { _, checked ->
                     val set = draft.getOrPut(key) { LinkedHashSet() }
@@ -219,6 +234,12 @@ class KeywordFilterSheet(
             refreshCount()
         }
 
+        // [N곳 보기] 버튼: 검색 화면과 같은 분홍 (못 누를 때는 연한 분홍)
+        btnApply.backgroundTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(SearchColors.PINK, Color.parseColor("#F3C3CD"))
+        )
+        btnApply.setTextColor(Color.WHITE)
         btnApply.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -240,41 +261,4 @@ class KeywordFilterSheet(
         dialog.behavior.skipCollapsed = true
         dialog.show()
     }
-}
-
-// 검색창 아래 칩 줄(최근검색 옆)에 들어가는 [필터] 버튼과 고른 키워드 칩
-object FilterChips {
-
-    private fun box(color: Int): GradientDrawable = GradientDrawable().apply { setColor(color) }
-
-    private fun base(activity: AppCompatActivity): TextView {
-        val d = activity.resources.displayMetrics.density
-        return TextView(activity).apply {
-            textSize = 13f
-            setPadding((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (6 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = (6 * d).toInt() }
-        }
-    }
-
-    // [필터] 버튼 (최근검색 칩과 같은 크기)
-    fun newButton(activity: AppCompatActivity): TextView = base(activity).also { styleButton(it, 0) }
-
-    // 고른 게 있으면 파란색 + 개수 ("필터 2")
-    fun styleButton(view: TextView, count: Int) {
-        view.text = if (count > 0) "필터 $count" else "필터"
-        view.setTextColor(if (count > 0) Color.WHITE else Color.parseColor("#333333"))
-        view.background = box(Color.parseColor(if (count > 0) "#2F6BFF" else "#F2F3F5"))
-    }
-
-    // 고른 키워드 칩 "도시락 ✕" (누르면 그 키워드만 빠진다)
-    fun selected(activity: AppCompatActivity, label: String, onRemove: () -> Unit): TextView =
-        base(activity).apply {
-            text = "$label ✕"
-            setTextColor(Color.parseColor("#2F6BFF"))
-            background = box(Color.parseColor("#EAF0FF"))
-            setOnClickListener { onRemove() }
-        }
 }
