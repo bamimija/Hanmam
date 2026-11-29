@@ -68,23 +68,37 @@
                 android:src="@drawable/ic_filter_tune" />
         </LinearLayout>
 
-        <!-- 리스트 뷰 버튼 (내 주변 가게 목록) -->
-        <TextView
+        <!-- 리스트 뷰 버튼 (내 주변 가게 목록)
+             동그란 흰 버튼 안에서 아이콘과 글씨 위치를 숫자로 고정한다.
+             (68dp 안에서 아이콘은 위에서 14dp, 글씨는 아래에서 13dp 띄움 → 둘이 합쳐서 가운데에 온다) -->
+        <FrameLayout
             android:id="@+id/btnNearby"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
             android:layout_gravity="end"
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_circle_card"
             android:clickable="true"
-            android:drawablePadding="2dp"
-            android:drawableTop="@drawable/ic_list_view"
             android:elevation="6dp"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="리스트 뷰"
-            android:textColor="#777777"
-            android:textSize="10sp" />
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="14dp"
+                android:src="@drawable/ic_list_view" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="13dp"
+                android:includeFontPadding="false"
+                android:text="리스트 뷰"
+                android:textColor="#666666"
+                android:textSize="10sp" />
+        </FrameLayout>
     </LinearLayout>
 
     <!-- 하단 메뉴: 원래 쓰던 메뉴(bottom_nav_menu)를 그대로 쓴다. 색은 MainActivity 에서 분홍/회색으로 입힌다 -->

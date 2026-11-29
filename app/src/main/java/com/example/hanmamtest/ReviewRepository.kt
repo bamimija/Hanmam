@@ -73,6 +73,28 @@ object ReviewRepository {
             .addOnFailureListener { e -> onError(e) }
     }
 
+    // 모든 가게의 평균 별점과 리뷰 개수를 한 번에 불러온다. (가게 이름 -> (평균 별점, 리뷰 개수))
+    // 리스트 뷰 화면처럼 가게가 여러 개 나오는 곳에서, 가게마다 따로 불러오지 않으려고 쓴다.
+    fun loadRatingSummaries(
+        onComplete: (Map<String, Pair<Double, Int>>) -> Unit,
+        onError: (Exception) -> Unit
+    ) {
+        db.collection("reviews")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val grouped = snapshot.documents
+                    .map { toReview(it) }
+                    .groupBy { it.storeName }
+
+                onComplete(
+                    grouped.mapValues { (_, list) ->
+                        Pair(list.map { it.rating }.average(), list.size)
+                    }
+                )
+            }
+            .addOnFailureListener { e -> onError(e) }
+    }
+
     // 파이어스토어 문서 -> Review 변환
     private fun toReview(doc: DocumentSnapshot): Review {
         return Review(

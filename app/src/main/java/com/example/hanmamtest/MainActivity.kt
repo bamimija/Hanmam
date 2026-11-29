@@ -261,12 +261,16 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 R.id.nav_favorite -> {
 
-                    startActivity(
-                        Intent(
-                            this,
-                            FavoriteActivity::class.java
-                        )
-                    )
+                    val favoriteIntent = Intent(this, FavoriteActivity::class.java)
+
+                    // 북마크 목록에 거리를 보여주고 가까운 순으로 정렬하려고 내 위치를 같이 넘겨준다.
+                    if (::naverMap.isInitialized && naverMap.locationOverlay.isVisible) {
+                        val userLocation = naverMap.locationOverlay.position
+                        favoriteIntent.putExtra("userLat", userLocation.latitude)
+                        favoriteIntent.putExtra("userLng", userLocation.longitude)
+                    }
+
+                    startActivity(favoriteIntent)
 
                     false
                 }

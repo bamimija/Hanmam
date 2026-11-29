@@ -1,153 +1,207 @@
 package com.example.hanmamtest
 
+import android.content.Intent
+import android.graphics.Color
+import android.location.Location
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import android.widget.LinearLayout
-import android.content.Intent
 
-// 리스트뷰 내에서 정보를 가져오는 코드입니다. 파이어베이스 사용 이후 고쳐서 사용해야합니다.
+// 리스트 뷰 화면 (내 근처 케이크 맛집): 내 위치에서 가까운 순으로 가게를 보여준다.
+// 가게 목록은 예전처럼 코드 안에 적어두지 않고 Firestore(StoreRepository)에서 불러온다.
 class NearbyStoresActivity : AppCompatActivity() {
 
-    private val stores = listOf(
-        CakeStore(
-            "카페하이웨스트 익선점",
-            "서울 종로구 돈화문로11다길 18",
-            "당일예약이 가능한 레터링(문구 전용) 케이크 전문점",
-            37.573120,
-            126.990708,
-            "https://www.instagram.com/cafe_highwaist/"
-        ),
-        CakeStore(
-            "바이미디저트",
-            "서울 종로구 대명1길 13 2층",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.582956,
-            127.000789,
-            "https://www.instagram.com/byme_dessert/"
-        ),
-        CakeStore(
-            "라따뚜이케이크",
-            "서울 성동구 무학로 33 152동 1층 B106-1호",
-            "레터링/디자인 케이크 전문점",
-            37.568573,
-            127.027965,
-            "https://www.instagram.com/ratatou_lee_cake"
-        ),
-        CakeStore(
-            "타이파 카페",
-            "서울 성동구 마조로 24 지하1층",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.559845,
-            127.041276,
-            "https://www.instagram.com/typababy.kr"
-        ),
-        CakeStore(
-            "웨스턴챕터",
-            "서울 성동구 서울숲2길 12-8 2층",
-            "다양한 맛의 당일 예약이 가능한 레터링(문구 전용) 케이크 전문점",
-            37.547147,
-            127.039773,
-            "https://www.instagram.com/westernchapter/"
-        ),
-        CakeStore(
-            "케익다방 성수점",
-            "서울 성동구 연무장9길 10-1 2층 202호",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.543133,
-            127.056166,
-            "https://www.instagram.com/cakedabang_ss"
-        ),
-        CakeStore(
-            "어썸스윗 성수",
-            "서울 성동구 뚝섬로 409 3층",
-            "당일 예약이 가능한 레터링 케이크 전문점",
-            37.538672,
-            127.056136,
-            "https://www.instagram.com/awesome_sweet_"
-        ),
-        CakeStore(
-            "케익다방 건대본점",
-            "서울 광진구 동일로20길 83 201호",
-            "일부 디자인 한정, 당일 예약이 가능한 레터링/디자인 케이크 전문점",
-            37.540165,
-            127.068122,
-            "https://www.instagram.com/cakedabang"
-        ),
-        CakeStore(
-            "리피케이크 건대점",
-            "서울 광진구 능동로3라길 13 1층 102호",
-            "레터링/디자인 케이크 전문점",
-            37.534595,
-            127.064844,
-            "https://www.instagram.com/leafy_cake"
-        )
+    private lateinit var adapter: NearbyCardAdapter
+    private lateinit var layoutChips: LinearLayout
+    private lateinit var txtEmpty: TextView
 
-    )
+    // 거리순으로 정렬해 둔 전체 가게 (칩으로 거를 때 여기서 거른다)
+    private var allItems: List<NearbyItem> = emptyList()
+
+    // 위쪽 칩 (맨 앞 "전체"는 거르지 않는 칩)
+    private val categories = listOf("전체", "레터링", "생일", "디자인")
+    private var selectedCategory = "전체"
+
+    // 내 위치 (지도 화면에서 넘겨준다. 못 잡았으면 0,0)
+    private var myLat = 0.0
+    private var myLng = 0.0
+    private var hasLocation = false
+
+    // "검색하러 가기" 로 검색 화면에 갔다가 가게를 골라서 돌아왔을 때:
+    // 지도 화면이 원래 받던 형태(targetLat, targetLng, storeName) 그대로 이어서 돌려준다.
+    private val searchLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val storeName = result.data?.getStringExtra("storeName")
+                    ?: return@registerForActivityResult
+                val store = StoreRepository.stores.find { it.name == storeName }
+                    ?: return@registerForActivityResult
+
+                finishWithStore(store)
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_nearby_stores)
 
-        val recyclerView =
-            findViewById<RecyclerView>(R.id.recyclerViewStores)
+        // 상태바 / 내비게이션바에 가리지 않게 위아래 여백을 맞춘다.
+        val root = findViewById<View>(R.id.layoutNearbyRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
 
-        recyclerView.layoutManager =
-            LinearLayoutManager(this)
+        findViewById<ImageView>(R.id.btnBackNearby).setOnClickListener { finish() }
 
-        val myLat =
-            intent.getDoubleExtra("userLat", 0.0)
+        layoutChips = findViewById(R.id.layoutNearbyChips)
+        txtEmpty = findViewById(R.id.txtNearbyEmpty)
 
-        val myLng =
-            intent.getDoubleExtra("userLng", 0.0)
+        myLat = intent.getDoubleExtra("userLat", 0.0)
+        myLng = intent.getDoubleExtra("userLng", 0.0)
+        hasLocation = !(myLat == 0.0 && myLng == 0.0)
 
-        val nearbyStores = stores
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewStores)
+        recyclerView.layoutManager = LinearLayoutManager(this)
+
+        adapter = NearbyCardAdapter(
+            items = emptyList(),
+            onItemClick = { store -> finishWithStore(store) },
+            onDetailClick = { store ->
+                val intent = Intent(this, StoreDetailActivity::class.java)
+                intent.putExtra("storeName", store.name)
+                startActivity(intent)
+            }
+        )
+        recyclerView.adapter = adapter
+
+        renderChips()
+
+        // 가게 목록 불러오기 (Firestore. 이미 지도 화면에서 불러왔으면 캐시를 바로 쓴다)
+        StoreRepository.loadStores(
+            onComplete = { stores ->
+                buildItems(stores)
+                applyFilter()
+                loadRatings()
+            },
+            onError = { e ->
+                Toast.makeText(this, "가게 목록 불러오기 실패: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        )
+    }
+
+    // 가게마다 내 위치에서의 거리를 구해서, 가까운 순으로 정렬해 둔다.
+    // (내 위치를 모르면 거리 없이 불러온 순서 그대로)
+    private fun buildItems(stores: List<CakeStore>) {
+        allItems = stores
             .map { store ->
-
-                val distance =
-                    LocationUtils.calculateDistance(
-                        myLat,
-                        myLng,
-                        store
+                var distance: Float? = null
+                if (hasLocation) {
+                    val results = FloatArray(1)
+                    Location.distanceBetween(
+                        myLat, myLng,
+                        store.latitude, store.longitude,
+                        results
                     )
-
-                NearbyStore(
-                    store.name,
-                    String.format("%.1f km", distance / 1000),
-                    store.latitude,
-                    store.longitude
-                )
+                    distance = results[0]
+                }
+                NearbyItem(store, distance)
             }
-            .sortedBy {
-                it.distance
-                    .replace(" km", "")
-                    .toFloat()
+            .sortedBy { it.distanceMeter ?: Float.MAX_VALUE }
+    }
+
+    // 고른 칩에 맞게 목록을 거른다. ("전체"는 그대로, 나머지는 이름/태그/설명에 그 글자가 들어간 가게)
+    private fun applyFilter() {
+        val shown =
+            if (selectedCategory == "전체") allItems
+            else allItems.filter { it.store.matchesKeyword(selectedCategory) }
+
+        adapter.updateItems(shown)
+        txtEmpty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    // 가게별 평균 별점은 모든 리뷰를 한 번에 불러와서 채운다.
+    private fun loadRatings() {
+        ReviewRepository.loadRatingSummaries(
+            onComplete = { ratings -> adapter.updateRatings(ratings) },
+            onError = { }
+        )
+    }
+
+    // 위쪽 칩 줄을 다시 그린다. 고른 칩은 분홍 꽉 찬 모양, 나머지는 흰색 테두리 모양.
+    private fun renderChips() {
+        layoutChips.removeAllViews()
+
+        for (category in categories) {
+            layoutChips.addView(
+                makeChip(category, category == selectedCategory) {
+                    selectedCategory = category
+                    renderChips()
+                    applyFilter()
+                }
+            )
+        }
+
+        // 마지막 칩: 검색 화면으로 이동
+        layoutChips.addView(
+            makeChip("검색하러 가기", false) { openSearch() }
+        )
+    }
+
+    private fun makeChip(label: String, selected: Boolean, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            if (selected) {
+                setBackgroundResource(R.drawable.bg_btn_fill_pink)
+                setTextColor(Color.WHITE)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            } else {
+                setBackgroundResource(R.drawable.bg_chip_outline)
+                setTextColor(Color.parseColor("#333333"))
             }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(8) }
+            setOnClickListener { onClick() }
+        }
+    }
 
-        recyclerView.adapter =
-            StoreAdapter(nearbyStores) { store ->
+    // "검색하러 가기": 검색 화면을 열고, 거기서 고른 가게를 지도 화면에 이어서 돌려준다.
+    private fun openSearch() {
+        val intent = Intent(this, SearchActivity::class.java)
+        if (hasLocation) {
+            intent.putExtra("userLat", myLat)
+            intent.putExtra("userLng", myLng)
+        }
+        searchLauncher.launch(intent)
+    }
 
-                val intent = Intent()
+    // 가게를 골랐을 때: 지도 화면이 받는 형태(targetLat, targetLng, storeName)로 돌려주고 닫는다.
+    private fun finishWithStore(store: CakeStore) {
+        val intent = Intent()
+        intent.putExtra("targetLat", store.latitude)
+        intent.putExtra("targetLng", store.longitude)
+        intent.putExtra("storeName", store.name)
+        setResult(RESULT_OK, intent)
+        finish()
+    }
 
-                intent.putExtra(
-                    "targetLat",
-                    store.latitude
-                )
-
-                intent.putExtra(
-                    "targetLng",
-                    store.longitude
-                )
-
-                intent.putExtra(
-                    "storeName",
-                    store.name
-                )
-
-                setResult(RESULT_OK, intent)
-
-                finish()
-            }
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
     }
 }
