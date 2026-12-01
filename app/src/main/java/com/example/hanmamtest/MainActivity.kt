@@ -10,7 +10,6 @@ import com.naver.maps.map.MapFragment
 import com.naver.maps.map.NaverMap
 import com.naver.maps.map.OnMapReadyCallback
 import com.naver.maps.map.util.FusedLocationSource
-import com.naver.maps.map.overlay.Marker
 import com.naver.maps.geometry.LatLng
 import android.widget.TextView
 import android.widget.Toast
@@ -74,6 +73,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     // 지도 준비 여부 (Firestore 로딩과 순서를 맞추기 위한 플래그)
     private var isMapReady = false
 
+    // 지도 화면 동작(첫 화면 위치, 가게 핀·묶기·이름·사진, 연한 핑크)은 MainMap.kt 의 MainMapController 가 맡는다.
+    private var mainMap: MainMapController? = null
+
     companion object {
         // 위치 권한 요청 코드
         private const val LOCATION_PERMISSION_REQUEST_CODE = 1000
@@ -110,14 +112,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 selectedStore?.let {
 
-                    naverMap.moveCamera(
-                        CameraUpdate.scrollTo(
-                            LatLng(
-                                it.latitude,
-                                it.longitude
-                            )
-                        )
-                    )
+                    // 그 가게로 이동 (핀이 보이게 조금 확대해서)
+                    mainMap?.moveToStore(it)
 
                     showBottomSheet(
                         it.name,
@@ -152,14 +148,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 store?.let {
 
-                    naverMap.moveCamera(
-                        CameraUpdate.scrollTo(
-                            LatLng(
-                                it.latitude,
-                                it.longitude
-                            )
-                        )
-                    )
+                    // 그 가게로 이동 (핀이 보이게 조금 확대해서)
+                    mainMap?.moveToStore(it)
 
                     showBottomSheet(
                         it.name,
@@ -348,9 +338,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 // 검색창 자동완성 설정 (데이터가 준비된 후)
                 setupSearchBar()
 
-                // 지도가 이미 준비되어 있으면 마커를 지금 찍는다.
+                // 지도가 이미 준비되어 있으면 가게 핀을 지금 넣는다. (MainMap.kt)
                 if (isMapReady) {
-                    addMarkersToMap()
+                    mainMap?.setStores(stores)
                 }
             },
             onError = { e ->
@@ -389,14 +379,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
                 if (store != null && ::naverMap.isInitialized) {
 
-                    naverMap.moveCamera(
-                        CameraUpdate.scrollTo(
-                            LatLng(
-                                store.latitude,
-                                store.longitude
-                            )
-                        )
-                    )
+                    // 그 가게로 이동 (핀이 보이게 조금 확대해서)
+                    mainMap?.moveToStore(store)
 
                     showBottomSheet(
                         store.name,
@@ -463,6 +447,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (!locationSource.isActivated) {
                 // 권한이 거부되었을 경우 추적 모드를 None으로 설정
                 naverMap.locationTrackingMode = LocationTrackingMode.None
+
+                // 내 위치 없이 가까운 가게 몇 곳이 보이게 시작한다 (MainMap.kt)
+                mainMap?.onLocationUnavailable()
             }
             return
         }
@@ -477,36 +464,30 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         // 지도에 위치 소스 지정
         naverMap.locationSource = locationSource
 
-        // 위치 추적 모드 설정 (내 위치 파란 점 표시 및 방향)
-        naverMap.locationTrackingMode = LocationTrackingMode.Face
+        // 지도 화면 동작은 MainMap.kt 에서 한다.
+        //  - 처음엔 내 위치를 가운데로 조금 확대해서 시작 (위치를 못 쓰거나 근처에 가게가 없으면 가까운 가게 몇 곳이 보이게)
+        //  - 작은 분홍 핀, 화면에 보이는 곳 가게만, 줄이면 개수로 묶기, 확대하면 가게 이름 → 더 확대하면 대표 사진
+        //  - 위치 추적 모드도 거기서 정한다 (내 위치 파란 점은 계속 보이고, 지도는 처음 한 번만 내 위치로 옮긴다)
+        mainMap = MainMapController(
+            context = this,
+            naverMap = naverMap,
+            root = findViewById(R.id.layoutMainRoot),
+            topCard = findViewById(R.id.layoutSearchCard),
+            bottomBar = findViewById(R.id.bottomNavigation),
+            onStoreClick = { store ->
+                showBottomSheet(store.name, store.address, store.description, store.instagramUrl)
+            }
+        )
 
-        // 파이어스토어 로딩이 이미 끝나 있으면 바로 마커를 찍는다.
+        // 파이어스토어 로딩이 이미 끝나 있으면 바로 가게 핀을 넣는다.
         if (stores.isNotEmpty()) {
-            addMarkersToMap()
+            mainMap?.setStores(stores)
         }
     }
 
-    // BottomSheet 마커 생성 및 팝업
-    private fun addMarkersToMap() {
-        for (store in stores) {
-
-            val marker = Marker()
-            marker.position = LatLng(
-                store.latitude,
-                store.longitude
-            )
-            marker.map = naverMap
-
-            marker.setOnClickListener {
-                showBottomSheet(
-                    store.name,
-                    store.address,
-                    store.description,
-                    store.instagramUrl
-                )
-                true
-            }
-        }
+    override fun onDestroy() {
+        mainMap?.release()
+        super.onDestroy()
     }
 
     // 마커를 눌렀을 때 아래에서 올라오는 가게 카드 (사진 + 이름/별점/거리 + #태그 + 북마크/인스타/상세 버튼)
