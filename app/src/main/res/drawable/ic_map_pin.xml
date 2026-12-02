@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 지도에 찍히는 가게 핀: 분홍빛 빨강 물방울 + 흰 점 -->
+<!-- 지도에 찍히는 가게 핀: 앱 분홍(#EC6F86) 압정 모양 + 흰 점.
+     머리는 둥글게(폭 24), 아래는 가늘게 모아서 끝이 (16, 40) = 가게 위치.
+     그림 칸(32x40)은 예전 그대로라 MainMap.kt 의 핀 크기·위치는 안 바꿔도 된다. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="32dp"
     android:height="40dp"
     android:viewportWidth="32"
     android:viewportHeight="40">
     <path
-        android:fillColor="#E8505F"
-        android:pathData="M16,0C7.16,0 0,7.16 0,16c0,12 16,24 16,24s16,-12 16,-24C32,7.16 24.84,0 16,0z" />
+        android:fillColor="#EC6F86"
+        android:pathData="M16,0C9.37,0 4,5.37 4,12C4,19 13,30 16,40C19,30 28,19 28,12C28,5.37 22.63,0 16,0z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M16,10.5m-5,0a5,5 0 1 0 10,0a5,5 0 1 0 -10,0" />
+        android:pathData="M16,12m-5,0a5,5 0 1 0 10,0a5,5 0 1 0 -10,0" />
 </vector>

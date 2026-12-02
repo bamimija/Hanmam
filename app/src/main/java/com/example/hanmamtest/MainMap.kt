@@ -15,6 +15,8 @@ package com.example.hanmamtest
 //  · 더 확대하면 핀 대신 작은 대표 사진 + 가게 이름.
 //    사진은 PC 검색 서버에서 받아서 Tailscale 이 켜져 있어야 보이고, 못 받으면 핀 그대로 둔다.
 //  · 지도 전체에 연한 핑크빛을 얹고 살짝 밝게 한다. 가게 핀·이름·지도 글씨는 핑크 아래로 안 들어간다.
+//  · 네이버 스타일 에디터에서 만든 지도 스타일을 쓰려면 MapLook.CUSTOM_STYLE_ID 에 My Style ID 를 넣는다.
+//    넣으면 위의 연한 핑크·밝기는 저절로 꺼지고, 지도 색은 스타일 에디터에서 정한 대로 나온다.
 //
 // 바텀시트, 검색·리스트뷰에서 가게를 골라 오는 흐름은 MainActivity 그대로다.
 // 거기서는 카메라를 옮길 때만 moveToStore 를 부른다 (그 가게 핀이 보이게 조금 확대).
@@ -90,10 +92,14 @@ object MapLook {
     const val PHOTO_MIN_ZOOM = 17.0        // 이 단계부터 사진
     const val PHOTO_DP = 46                // 사진 칸 크기
     const val MAP_TINT_ON = true           // 지도에 연한 핑크빛 (끄려면 false)
-    const val MAP_LIGHTNESS = 0.1f         // 지도 밝기 (0 = 원래, 1 = 하얗게)
+    const val MAP_LIGHTNESS = 0.3f         // 지도 밝기 (0 = 원래, 1 = 하얗게) 0.2~0.4 사이에서 보기 좋은 값으로
+
+    // 네이버 스타일 에디터에서 발행한 My Style ID. 따옴표 안에 붙여 넣으면 그 스타일로 그린다.
+    // 비워두면("") 기본 지도 + 위의 연한 핑크·밝기, 넣으면 연한 핑크·밝기는 안 쓴다.
+    const val CUSTOM_STYLE_ID = "6b631fe9-374d-47ad-8944-35de381633e1"   // dalpin-pink
 
     val MAP_TINT = Color.argb(36, 236, 111, 134)     // 앱 분홍(#EC6F86)을 14% 정도로 얇게
-    val PIN_COLOR = Color.parseColor("#E8505F")      // ic_map_pin 과 같은 색 (사진 테두리)
+    val PIN_COLOR = Color.parseColor("#EC6F86")      // ic_map_pin 과 같은 색 (사진 테두리)
     val CLUSTER_COLOR = Color.parseColor("#EC6F86")  // 묶음 동그라미
     val NAME_COLOR = Color.parseColor("#3A3A3A")     // 핀 아래 가게 이름
 }
@@ -125,6 +131,7 @@ class MainMapController(
 
     private var tint: PolygonOverlay? = null
     private var tintBox: DoubleArray? = null      // 핑크가 덮고 있는 범위 (남, 서, 북, 동)
+    private val useCustomStyle = MapLook.CUSTOM_STYLE_ID.isNotBlank()   // 스타일 에디터 스타일을 쓰는지
 
     private val giveUpLocation = Runnable {
         locationGaveUp = true
@@ -160,9 +167,15 @@ class MainMapController(
             updateTint()
         }
 
-        // 2단계: 지도 밝기 + 연한 핑크
-        naverMap.lightness = MapLook.MAP_LIGHTNESS
-        updateTint()
+        // 2단계: 지도 색
+        //  - 스타일 에디터 스타일(CUSTOM_STYLE_ID)이 있으면 그 스타일로 그린다 (연한 핑크·밝기는 안 씀)
+        //  - 없으면 기본 지도에 밝기 + 연한 핑크
+        if (useCustomStyle) {
+            naverMap.customStyleId = MapLook.CUSTOM_STYLE_ID
+        } else {
+            naverMap.lightness = MapLook.MAP_LIGHTNESS
+            updateTint()
+        }
 
         // 검색창 아래 ~ 하단 메뉴 위만 '보이는 지도'로 친다
         // (가운데 맞추기, 가게 몇 곳 보이게 넓히기, 네이버 로고 위치가 이 기준을 따른다)
@@ -255,7 +268,7 @@ class MainMapController(
     // 연한 핑크: 화면보다 넉넉하게(사방으로 화면 크기만큼) 덮는 반투명 도형을 하나 깔고,
     // 화면이 그 밖으로 나가면 다시 덮는다. 도형은 지도 글씨·가게 핀 아래, 지도 바탕 위에 그려진다.
     private fun updateTint() {
-        if (!MapLook.MAP_TINT_ON) return
+        if (!MapLook.MAP_TINT_ON || useCustomStyle) return
         val covering = naverMap.coveringBounds
         val sw = covering.southWest
         val ne = covering.northEast
