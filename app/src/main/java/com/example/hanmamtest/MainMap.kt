@@ -17,6 +17,8 @@ package com.example.hanmamtest
 //  · 지도 전체에 연한 핑크빛을 얹고 살짝 밝게 한다. 가게 핀·이름·지도 글씨는 핑크 아래로 안 들어간다.
 //  · 네이버 스타일 에디터에서 만든 지도 스타일을 쓰려면 MapLook.CUSTOM_STYLE_ID 에 My Style ID 를 넣는다.
 //    넣으면 위의 연한 핑크·밝기는 저절로 꺼지고, 지도 색은 스타일 에디터에서 정한 대로 나온다.
+//    에디터에서 Publish 한 색을 바로 보려고, 앱을 켤 때 폰에 저장된 지도 캐시를 비우고 스타일을 새로 받는다
+//    (MapLook.REFRESH_STYLE_ON_START).
 //
 // 바텀시트, 검색·리스트뷰에서 가게를 골라 오는 흐름은 MainActivity 그대로다.
 // 거기서는 카메라를 옮길 때만 moveToStore 를 부른다 (그 가게 핀이 보이게 조금 확대).
@@ -45,6 +47,7 @@ import com.naver.maps.geometry.LatLngBounds
 import com.naver.maps.map.CameraUpdate
 import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.NaverMap
+import com.naver.maps.map.NaverMapSdk
 import com.naver.maps.map.clustering.ClusterMarkerInfo
 import com.naver.maps.map.clustering.Clusterer
 import com.naver.maps.map.clustering.ClusteringKey
@@ -98,6 +101,10 @@ object MapLook {
     // 비워두면("") 기본 지도 + 위의 연한 핑크·밝기, 넣으면 연한 핑크·밝기는 안 쓴다.
     const val CUSTOM_STYLE_ID = "6b631fe9-374d-47ad-8944-35de381633e1"   // dalpin-pink
 
+    // 앱을 켤 때마다 지도 캐시를 비우고 스타일을 새로 받아온다 (에디터에서 바꾼 색을 바로 확인하려고).
+    // 색을 다 정하면 false 로 바꿔도 된다. 그러면 켤 때 지도가 조금 더 빨리 뜬다.
+    const val REFRESH_STYLE_ON_START = true
+
     val MAP_TINT = Color.argb(36, 236, 111, 134)     // 앱 분홍(#EC6F86)을 14% 정도로 얇게
     val PIN_COLOR = Color.parseColor("#EC6F86")      // ic_map_pin 과 같은 색 (사진 테두리)
     val CLUSTER_COLOR = Color.parseColor("#EC6F86")  // 묶음 동그라미
@@ -114,6 +121,7 @@ class MainMapController(
     onStoreClick: (CakeStore) -> Unit
 ) {
     private val density = context.resources.displayMetrics.density
+    private val appContext = context.applicationContext
     private val markers = StoreMapMarkers(context, naverMap, onStoreClick)
     private val handler = Handler(Looper.getMainLooper())
     private val defaultCenter: LatLng = naverMap.cameraPosition.target   // 네이버 지도 기본 위치 (서울시청)
@@ -132,6 +140,9 @@ class MainMapController(
     private var tint: PolygonOverlay? = null
     private var tintBox: DoubleArray? = null      // 핑크가 덮고 있는 범위 (남, 서, 북, 동)
     private val useCustomStyle = MapLook.CUSTOM_STYLE_ID.isNotBlank()   // 스타일 에디터 스타일을 쓰는지
+    private var released = false                  // 화면이 닫혔는지 (캐시 비우기가 늦게 끝날 때 대비)
+    private var styleApplied = false              // 스타일을 지도에 넣었는지
+    private val applyStyleNow = Runnable { setCustomStyle() }
 
     private val giveUpLocation = Runnable {
         locationGaveUp = true
@@ -171,7 +182,7 @@ class MainMapController(
         //  - 스타일 에디터 스타일(CUSTOM_STYLE_ID)이 있으면 그 스타일로 그린다 (연한 핑크·밝기는 안 씀)
         //  - 없으면 기본 지도에 밝기 + 연한 핑크
         if (useCustomStyle) {
-            naverMap.customStyleId = MapLook.CUSTOM_STYLE_ID
+            applyCustomStyle()
         } else {
             naverMap.lightness = MapLook.MAP_LIGHTNESS
             updateTint()
@@ -210,8 +221,31 @@ class MainMapController(
     }
 
     fun release() {
+        released = true
         handler.removeCallbacks(giveUpLocation)
+        handler.removeCallbacks(applyStyleNow)
         markers.release()
+    }
+
+    // 스타일 에디터 스타일 적용.
+    // REFRESH_STYLE_ON_START 면 폰에 저장된 지도 캐시를 먼저 비우고, 다 비운 뒤에 스타일을 새로 받아온다.
+    private fun applyCustomStyle() {
+        if (!MapLook.REFRESH_STYLE_ON_START) {
+            setCustomStyle()
+            return
+        }
+        // 혹시 캐시 비우기가 오래 걸리면 3초 뒤엔 그냥 스타일을 넣는다 (지도 색이 기본으로 남지 않게)
+        handler.postDelayed(applyStyleNow, 3000)
+        NaverMapSdk.getInstance(appContext).flushCache {
+            handler.post { setCustomStyle() }
+        }
+    }
+
+    private fun setCustomStyle() {
+        if (released || styleApplied) return
+        styleApplied = true
+        handler.removeCallbacks(applyStyleNow)
+        naverMap.customStyleId = MapLook.CUSTOM_STYLE_ID
     }
 
     // 첫 화면 맞추기: 가게 목록과 내 위치(또는 '위치 없음')가 둘 다 정해지면 한 번
