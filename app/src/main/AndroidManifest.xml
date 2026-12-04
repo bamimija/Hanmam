@@ -42,6 +42,8 @@
         <activity android:name=".SettingActivity"/>
         <activity android:name=".WriteReviewActivity" />
         <activity android:name=".MyReviewsActivity" />
+        <activity android:name=".NoticeActivity" />
+        <activity android:name=".FaqActivity" />
         <!-- 검색 화면: 처음엔 키보드를 안 띄우고(피그마), 키보드가 올라오면 화면을 줄여서 맞춘다 -->
         <activity
             android:name=".SearchActivity"

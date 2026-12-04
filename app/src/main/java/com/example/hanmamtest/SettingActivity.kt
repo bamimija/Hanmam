@@ -73,7 +73,7 @@ class SettingActivity : AppCompatActivity() {
             
             케이크 가게 검색 및 추천 앱
             
-            개발자 : --
+            개발자 : 한마음
             """.trimIndent()
                 )
                 .setPositiveButton("확인", null)
