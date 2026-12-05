@@ -1,18 +1,32 @@
 package com.example.hanmamtest
 
 import android.os.Bundle
-import android.widget.Button
+import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class WriteReviewActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_write_review)
+
+        // 상태바 / 내비게이션바 / 키보드에 가리지 않게 위아래 여백을 맞춘다 (문의하기 화면과 같은 방식)
+        val root = findViewById<View>(R.id.layoutWriteReviewRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(0, bars.top, 0, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+
+        findViewById<ImageView>(R.id.btnBackWriteReview).setOnClickListener { finish() }
 
         val storeName =
             intent.getStringExtra("storeName") ?: "가게 이름"
@@ -30,7 +44,7 @@ class WriteReviewActivity : AppCompatActivity() {
             findViewById<EditText>(R.id.editReview)
 
         val btnSubmit =
-            findViewById<Button>(R.id.btnSubmitReview)
+            findViewById<TextView>(R.id.btnSubmitReview)
 
         txtStoreName.text = storeName
 
@@ -64,8 +78,9 @@ class WriteReviewActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // 저장하는 동안 버튼을 막아서 중복 등록을 방지
+            // 저장하는 동안 버튼을 막아서 중복 등록을 방지 (흐리게 보여준다)
             btnSubmit.isEnabled = false
+            btnSubmit.alpha = 0.5f
             btnSubmit.text = "등록 중..."
 
             // 리뷰 저장 (파이어스토어)
@@ -89,6 +104,7 @@ class WriteReviewActivity : AppCompatActivity() {
                 },
                 onError = { e ->
                     btnSubmit.isEnabled = true
+                    btnSubmit.alpha = 1f
                     btnSubmit.text = "리뷰 등록"
 
                     Toast.makeText(

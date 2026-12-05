@@ -1,68 +1,194 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 가게 상세 > 리뷰 작성. 문의하기 화면과 같은 틀: 제목 줄 + 흰 카드 + 분홍 버튼 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/layoutWriteReviewRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:background="#FDF3F4"
+    android:orientation="vertical">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="리뷰 작성"
-        android:textSize="28sp"
-        android:textStyle="bold"/>
-
-    <!-- 가게 이름 -->
-    <TextView
-        android:id="@+id/txtReviewStoreName"
+    <!-- 제목 줄 -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="30dp"
-        android:text="가게 이름"
-        android:textSize="20sp"
-        android:textStyle="bold"/>
+        android:layout_height="56dp">
 
-    <!-- 별점 -->
-    <RatingBar
-        android:id="@+id/ratingBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:numStars="5"
-        android:stepSize="1.0"
-        android:rating="0"/>
+        <ImageView
+            android:id="@+id/btnBackWriteReview"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="뒤로 가기"
+            android:padding="8dp"
+            android:src="@drawable/ic_back_arrow" />
 
-    <!-- 닉네임 (비워두면 "익명"으로 저장) -->
-    <EditText
-        android:id="@+id/editNickname"
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="리뷰 작성"
+            android:textColor="#1A1A1A"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="닉네임 (비워두면 익명)"
-        android:inputType="text"
-        android:maxLength="12"
-        android:maxLines="1"
-        android:padding="15dp"/>
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scrollbars="none">
 
-    <!-- 리뷰 내용 -->
-    <EditText
-        android:id="@+id/editReview"
-        android:layout_width="match_parent"
-        android:layout_height="150dp"
-        android:layout_marginTop="12dp"
-        android:gravity="top"
-        android:hint="리뷰를 작성해주세요."
-        android:inputType="textMultiLine"
-        android:padding="15dp"/>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
 
-    <!-- 등록 버튼 -->
-    <Button
-        android:id="@+id/btnSubmitReview"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="리뷰 등록"/>
+            <!-- 가게 이름 + 별점 카드 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_detail_section"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="24dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="20dp">
 
+                <!-- 가게 이름 -->
+                <TextView
+                    android:id="@+id/txtReviewStoreName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:text="가게 이름"
+                    android:textColor="#1A1A1A"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="별점을 선택해주세요"
+                    android:textColor="#8C8C8C"
+                    android:textSize="13sp" />
+
+                <!-- 별점 (리뷰 목록의 별과 같은 색) -->
+                <RatingBar
+                    android:id="@+id/ratingBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:numStars="5"
+                    android:progressBackgroundTint="#E6DCDE"
+                    android:progressTint="#F5A623"
+                    android:rating="0"
+                    android:stepSize="1.0" />
+            </LinearLayout>
+
+            <!-- 닉네임 + 리뷰 내용 카드 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_detail_section"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="닉네임"
+                        android:textColor="#1A1A1A"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="비워두면 익명"
+                        android:textColor="#AAAAAA"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- 닉네임 (비워두면 "익명"으로 저장) -->
+                <EditText
+                    android:id="@+id/editNickname"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_input_outline"
+                    android:gravity="center_vertical"
+                    android:hint="닉네임을 입력해주세요"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLength="12"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#AAAAAA"
+                    android:textCursorDrawable="@drawable/cursor_pink"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="리뷰 내용"
+                    android:textColor="#1A1A1A"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <!-- 리뷰 내용: 길게 쓰면 칸이 아래로 늘어난다 -->
+                <EditText
+                    android:id="@+id/editReview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_input_outline"
+                    android:gravity="top|start"
+                    android:hint="리뷰를 작성해주세요."
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingExtra="3dp"
+                    android:minHeight="160dp"
+                    android:padding="14dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#AAAAAA"
+                    android:textCursorDrawable="@drawable/cursor_pink"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <!-- 등록 버튼 -->
+            <TextView
+                android:id="@+id/btnSubmitReview"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_btn_fill_pink"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="리뷰 등록"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
 </LinearLayout>

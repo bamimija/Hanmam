@@ -13,9 +13,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.view.View
 
 // ─────────────────────────────────────────────────────────────
 // 키워드 필터 — 키워드를 여러 개 골라서 가게 거르기 (글자 없이 키워드만으로도, 글자 검색 결과를 좁힐 때도)
@@ -147,6 +149,7 @@ class KeywordFilter {
 // 아래에서 올라오는 필터 화면
 //  · 칩을 누를 때마다 맨 아래 버튼에 "N곳 보기" 가 바로 바뀐다
 //  · [N곳 보기] 를 눌러야 적용, 그냥 내리면 고친 게 취소된다
+//  · 모양은 사진 고르기 창(sheet_photo_source.xml)과 맞춘다: 흰 바탕 + 위쪽 둥근 모서리 + 손잡이 + 분홍 버튼
 class KeywordFilterSheet(
     private val activity: AppCompatActivity,
     private val filter: KeywordFilter,
@@ -157,14 +160,32 @@ class KeywordFilterSheet(
     private val density = activity.resources.displayMetrics.density
     private fun px(dp: Int): Int = (dp * density).toInt()
 
-    // 필터 칩 색: 고르면 연한 분홍 바탕 + 분홍 테두리·글씨, 안 고르면 흰 바탕 + 회색 테두리
+    // 둥근 바탕 (손잡이 · 초기화 · [N곳 보기] 버튼)
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = px(radiusDp).toFloat()
+            setColor(fill)
+            if (stroke != null) setStroke(px(1), stroke)
+        }
+
+    // 필터 칩: 검색 화면 칩과 같은 알약 모양.
+    // 고르면 연한 분홍 바탕 + 분홍 테두리·글씨, 안 고르면 흰 바탕 + 회색 테두리.
+    // 체크 아이콘은 뺀다 (고를 때마다 칩 너비가 바뀌어서 줄이 밀리지 않게)
     private fun styleChip(chip: Chip) {
         val checked = intArrayOf(android.R.attr.state_checked)
         fun colors(on: Int, off: Int) = ColorStateList(arrayOf(checked, intArrayOf()), intArrayOf(on, off))
         chip.chipBackgroundColor = colors(SearchColors.PINK_LIGHT, Color.WHITE)
         chip.chipStrokeColor = colors(SearchColors.PINK, SearchColors.LINE)
-        chip.setTextColor(colors(SearchColors.PINK_TEXT, Color.parseColor("#333333")))
-        chip.checkedIconTint = ColorStateList.valueOf(SearchColors.PINK_TEXT)
+        chip.chipStrokeWidth = px(1).toFloat()
+        chip.setTextColor(colors(SearchColors.PINK_TEXT, SearchColors.INK))
+        chip.rippleColor = ColorStateList.valueOf(Color.parseColor("#33EC6F86"))
+        chip.shapeAppearanceModel = chip.shapeAppearanceModel.withCornerSize(px(17).toFloat())
+        chip.chipMinHeight = px(34).toFloat()
+        chip.chipStartPadding = px(6).toFloat()
+        chip.chipEndPadding = px(6).toFloat()
+        chip.isCheckedIconVisible = false
+        chip.setEnsureMinTouchTargetSize(false)
     }
 
     fun show() {
@@ -180,41 +201,73 @@ class KeywordFilterSheet(
         val dialog = BottomSheetDialog(activity)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(px(20), px(16), px(20), px(16))
+            setBackgroundResource(R.drawable.bg_sheet_top)
+            setPadding(px(20), px(12), px(20), px(20))
         }
 
-        // 맨 위: 제목 + 초기화
+        // 맨 위 손잡이
+        val handle = View(activity).apply {
+            background = rounded(Color.parseColor("#E0E0E0"), 2)
+            layoutParams = LinearLayout.LayoutParams(px(36), px(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+
+        // 제목 + 초기화
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(14) }
         }
         val title = TextView(activity).apply {
             text = "키워드 필터"
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#111111"))
+            setTextColor(SearchColors.INK)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnReset = TextView(activity).apply {
             text = "초기화"
-            textSize = 14f
-            setTextColor(Color.parseColor("#888888"))
-            setPadding(px(8), px(6), 0, px(6))
+            textSize = 13f
+            setTextColor(SearchColors.SUB)
+            background = rounded(Color.WHITE, 16, SearchColors.LINE)
+            setPadding(px(12), px(6), px(12), px(6))
         }
         header.addView(title)
         header.addView(btnReset)
 
         val hint = TextView(activity).apply {
             text = "같은 분류는 하나라도, 다른 분류끼리는 모두 맞는 가게를 보여줘요"
-            textSize = 12f
-            setTextColor(Color.parseColor("#999999"))
-            setPadding(0, px(4), 0, px(4))
+            textSize = 13f
+            setTextColor(SearchColors.SUB)
+            setPadding(0, px(6), 0, px(4))
         }
 
         // 가운데: 분류별 칩 (스크롤)
-        val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, px(12))
+        }
         val allChips = mutableListOf<Chip>()
-        val btnApply = MaterialButton(activity)
+
+        // [N곳 보기] 버튼: 앱의 다른 분홍 버튼과 같은 모양 (못 누를 때는 연한 분홍)
+        val btnApply = TextView(activity).apply {
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_enabled), rounded(SearchColors.PINK, 26))
+                addState(intArrayOf(), rounded(Color.parseColor("#F3C3CD"), 26))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                px(52)
+            ).apply { topMargin = px(12) }
+        }
 
         fun refreshCount() {
             val n = stores.count { baseMatch(it) && filter.matches(it, draft) }
@@ -228,10 +281,13 @@ class KeywordFilterSheet(
                 text = section.category.label
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#222222"))
-                setPadding(0, px(16), 0, px(4))
+                setTextColor(SearchColors.INK)
+                setPadding(0, px(18), 0, px(10))
             })
-            val group = ChipGroup(activity)
+            val group = ChipGroup(activity).apply {
+                chipSpacingHorizontal = px(8)
+                chipSpacingVertical = px(8)
+            }
             for (option in section.options) {
                 val chip = LayoutInflater.from(activity)
                     .inflate(R.layout.item_filter_chip, group, false) as Chip
@@ -255,7 +311,14 @@ class KeywordFilterSheet(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 (activity.resources.displayMetrics.heightPixels * 0.6f).toInt()
             )
+            isVerticalScrollBarEnabled = false
             addView(content)
+        }
+
+        // 칩 목록과 버튼 사이 얇은 줄
+        val divider = View(activity).apply {
+            setBackgroundColor(Color.parseColor("#F2F2F2"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1))
         }
 
         btnReset.setOnClickListener {
@@ -264,31 +327,26 @@ class KeywordFilterSheet(
             refreshCount()
         }
 
-        // [N곳 보기] 버튼: 검색 화면과 같은 분홍 (못 누를 때는 연한 분홍)
-        btnApply.backgroundTintList = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(SearchColors.PINK, Color.parseColor("#F3C3CD"))
-        )
-        btnApply.setTextColor(Color.WHITE)
-        btnApply.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = px(12) }
         btnApply.setOnClickListener {
             filter.replaceWith(draft)
             dialog.dismiss()
             onApply()
         }
 
+        root.addView(handle)
         root.addView(header)
         root.addView(hint)
         root.addView(scroll)
+        root.addView(divider)
         root.addView(btnApply)
         refreshCount()
 
         dialog.setContentView(root)
+        // 머티리얼3 기본 시트 바탕색이 비치지 않게 흰색으로 맞춘다
+        (root.parent as? View)?.backgroundTintList = ColorStateList.valueOf(Color.WHITE)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.show()
     }
 }
+

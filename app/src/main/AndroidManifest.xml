@@ -43,7 +43,8 @@
         <activity android:name=".FavoriteActivity" />
         <activity android:name=".MyPageActivity"/>
         <activity android:name=".SettingActivity"/>
-        <activity android:name=".WriteReviewActivity" />
+        <activity android:name=".WriteReviewActivity"
+                  android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MyReviewsActivity" />
         <activity android:name=".NoticeActivity" />
         <activity android:name=".FaqActivity" />
