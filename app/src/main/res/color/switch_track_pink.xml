@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 스위치 바탕: 켜짐 앱 분홍 / 꺼짐 아주 연한 회색 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#EC6F86" android:state_checked="true" />
+    <item android:color="#F4EDEF" />
+</selector>

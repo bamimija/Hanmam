@@ -251,6 +251,46 @@
                     android:layout_marginStart="66dp"
                     android:background="#F5E8EA" />
 
+                <!-- 문의하기 -->
+                <LinearLayout
+                    android:id="@+id/menuInquiry"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_circle_pink_light"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_menu_inquiry" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:text="문의하기"
+                        android:textColor="#1A1A1A"
+                        android:textSize="16sp" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_chevron_right" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="66dp"
+                    android:background="#F5E8EA" />
+
                 <!-- 리뷰와 평가 -->
                 <LinearLayout
                     android:id="@+id/menuReview"

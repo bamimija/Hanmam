@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 스위치 테두리: 켜짐 없음 / 꺼짐 연한 회색 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#00000000" android:state_checked="true" />
+    <item android:color="#D9CDD1" />
+</selector>

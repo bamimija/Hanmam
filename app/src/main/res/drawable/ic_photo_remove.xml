@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 문의하기 첨부 사진 지우기: 어두운 동그라미 안 흰 X -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#99000000"
+        android:pathData="M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.3,14.89L14.89,16.3 12,13.41 9.11,16.3 7.7,14.89 10.59,12 7.7,9.11 9.11,7.7 12,10.59 14.89,7.7 16.3,9.11 13.41,12z" />
+</vector>

@@ -35,6 +35,7 @@ class MyPageActivity : AppCompatActivity() {
 
         val menuNotice = findViewById<LinearLayout>(R.id.menuNotice)
         val menuFaq = findViewById<LinearLayout>(R.id.menuFaq)
+        val menuInquiry = findViewById<LinearLayout>(R.id.menuInquiry)
         val menuReview = findViewById<LinearLayout>(R.id.menuReview)
         val menuSetting = findViewById<LinearLayout>(R.id.menuSetting)
 
@@ -46,6 +47,11 @@ class MyPageActivity : AppCompatActivity() {
         // FAQ 화면으로 이동
         menuFaq.setOnClickListener {
             startActivity(Intent(this, FaqActivity::class.java))
+        }
+
+        // 문의하기 화면으로 이동
+        menuInquiry.setOnClickListener {
+            startActivity(Intent(this, InquiryActivity::class.java))
         }
 
         // 리뷰와 평가: 내가 쓴 리뷰 화면

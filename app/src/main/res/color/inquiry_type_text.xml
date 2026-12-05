@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 문의 유형 글자색: 고르면 분홍, 아니면 회색 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#EC6F86" android:state_selected="true" />
+    <item android:color="#888888" />
+</selector>

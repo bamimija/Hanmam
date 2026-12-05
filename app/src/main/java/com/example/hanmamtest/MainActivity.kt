@@ -168,21 +168,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        //다크모드 설정 유지
-        val prefs = getSharedPreferences(
-            "setting",
-            Context.MODE_PRIVATE
+        // 다크모드는 구현이 어려워서 설정에서 뺐다 → 폰이 다크모드여도 앱은 항상 밝은 화면으로 보여준다.
+        // (예전에 설정에서 다크모드를 켜 둔 폰도 밝은 화면으로 돌아온다)
+        AppCompatDelegate.setDefaultNightMode(
+            AppCompatDelegate.MODE_NIGHT_NO
         )
-
-        if (prefs.getBoolean("darkMode", false)) {
-            AppCompatDelegate.setDefaultNightMode(
-                AppCompatDelegate.MODE_NIGHT_YES
-            )
-        } else {
-            AppCompatDelegate.setDefaultNightMode(
-                AppCompatDelegate.MODE_NIGHT_NO
-            )
-        }
 
         setContentView(R.layout.activity_main)
 

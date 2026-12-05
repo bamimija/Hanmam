@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!--    인터넷 권한-->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 알림 권한 선언만 (앱에서 팝업으로 묻지는 않음).
+         안드로이드 13 이상은 이게 있어야 설정 > 알림 설정에서 연 폰 설정 화면에서 알림을 켜고 끌 수 있다 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 사진 검색: PC 검색 서버 주소가 http 라서 usesCleartextTraffic 필요 -->
     <application
@@ -44,6 +47,10 @@
         <activity android:name=".MyReviewsActivity" />
         <activity android:name=".NoticeActivity" />
         <activity android:name=".FaqActivity" />
+        <!-- 문의하기: 키보드가 올라오면 화면을 줄여서 입력칸이 키보드에 안 가리게 -->
+        <activity
+            android:name=".InquiryActivity"
+            android:windowSoftInputMode="adjustResize" />
         <!-- 검색 화면: 처음엔 키보드를 안 띄우고(피그마), 키보드가 올라오면 화면을 줄여서 맞춘다 -->
         <activity
             android:name=".SearchActivity"
